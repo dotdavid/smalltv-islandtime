@@ -19,7 +19,7 @@
 <td width="50%" valign="top">
 
 ### Island Time
-[`island-time.stheme`](island-time.stheme) · 47 KB
+[`island-time.stheme`](island-time.stheme) · 52 KB
 
 A castaway on a tiny island, getting through his day:
 
@@ -30,8 +30,9 @@ A castaway on a tiny island, getting through his day:
 - **A seagull** flies over every five minutes
 - **From 10 PM to 7 AM** he sleeps under his hat
 
-The sky changes at the real sunset, the moon shows the real phase, and rain, snow
-and clouds follow the live weather. 12-hour time with AM/PM, the date and the
+The sky changes at the real sunset, the moon shows the real phase, and the weather
+is live: grey skies and a cloud bank when it's overcast, rain or snow falling from it,
+and a white cloud drifting by on a partly cloudy day. 12-hour time with AM/PM, the date and the
 temperature.
 
 </td>
@@ -41,7 +42,7 @@ temperature.
 <td><img src="preview-night.gif" alt="Night: asleep under the moon" width="100%"/><br/><sub>Night: the moon phase is computed on the TV</sub></td>
 </tr>
 <tr>
-<td><img src="preview-rain.gif" alt="Rain" width="100%"/><br/><sub>Live weather: rain, snow and cloud cover</sub></td>
+<td><img src="preview-rain.gif" alt="Rain" width="100%"/><br/><sub>Rain: grey skies, a cloud bank and a greyer sea</sub></td>
 <td></td>
 </tr>
 </table>
@@ -98,7 +99,7 @@ schedule change in `minute_stops`, or a rescue boat on a particular date (`time.
 ## How it's built
 
 - **Pixel art** is drawn at 120×120 and doubled, then packed as spec 2 STI2 images.
-  With few colours and lots of transparency, the whole theme is 47 KB.
+  With few colours and lots of transparency, the whole theme is 52 KB.
 - **His day** is one 32-frame animation in four groups of 8 frames (fishing, pacing,
   waving, coconut). A `frame` binding on `time.minute` picks the group to play.
 - **The ship and the gull** have their `x` bound to `time.second`, and `show` rules on

@@ -57,7 +57,7 @@
           "in": [
             [
               0,
-              3
+              2
             ]
           ],
           "missing": true
@@ -78,10 +78,32 @@
           "in": [
             [
               0,
-              3
+              2
             ]
           ],
           "missing": true
+        }
+      ]
+    },
+    {
+      "id": "sky-overcast",
+      "type": "image",
+      "x": 0,
+      "y": 0,
+      "source": "images/overcast-day.png",
+      "show": [
+        {
+          "source": "wx.code",
+          "in": [
+            [
+              3,
+              3
+            ],
+            [
+              45,
+              99
+            ]
+          ]
         }
       ]
     },
@@ -130,6 +152,37 @@
             [
               19,
               23
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sky-night-overcast",
+      "type": "image",
+      "x": 0,
+      "y": 0,
+      "source": "images/overcast-night.png",
+      "show": [
+        {
+          "source": "wx.day",
+          "in": [
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "source": "wx.code",
+          "in": [
+            [
+              3,
+              3
+            ],
+            [
+              45,
+              99
             ]
           ]
         }
@@ -196,6 +249,15 @@
             [
               0,
               0
+            ]
+          ]
+        },
+        {
+          "source": "wx.code",
+          "in": [
+            [
+              0,
+              2
             ]
           ]
         }
@@ -305,7 +367,38 @@
           "source": "wx.code",
           "in": [
             [
-              2,
+              1,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cloud-dark",
+      "type": "image",
+      "x": 240,
+      "y": 66,
+      "source": "images/cloud-dark.png",
+      "bind": {
+        "x": {
+          "source": "time.minute",
+          "input": [
+            0,
+            59
+          ],
+          "output": [
+            240,
+            -128
+          ]
+        }
+      },
+      "show": [
+        {
+          "source": "wx.code",
+          "in": [
+            [
+              3,
               3
             ],
             [

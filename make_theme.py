@@ -325,6 +325,48 @@ def background(night):
     return img
 
 
+def overcast(night):
+    """Full scene for overcast, rain, snow, fog and storms: grey sky, a cloud bank the
+    rain falls from, and a greyer sea. The island and palm are drawn on top of it."""
+    img = Image.new("RGBA", (120, 120))
+    d = ImageDraw.Draw(img)
+    if night:
+        bands = [(16, 20, 30), (20, 25, 36), (25, 30, 42), (30, 36, 50), (36, 42, 56)]
+        bank, bank_hi, bank_lo = (42, 48, 62), (58, 64, 80), (30, 34, 46)
+        sea, sea_hi = (14, 24, 40), (30, 42, 62)
+    else:
+        bands = [(112, 128, 146), (124, 140, 158), (138, 152, 168), (152, 166, 180), (168, 180, 192)]
+        bank, bank_hi, bank_lo = (102, 112, 128), (134, 146, 162), (82, 90, 104)
+        sea, sea_hi = (58, 92, 124), (98, 130, 160)
+    bh = HORIZON / len(bands)
+    for i, c in enumerate(bands):
+        d.rectangle([0, round(i * bh), 119, round((i + 1) * bh)], fill=c)
+    d.rectangle([0, HORIZON, 119, 119], fill=sea)
+    d.line([(0, HORIZON), (119, HORIZON)], fill=sea_hi)
+    rnd = random.Random(11)
+    for _ in range(70):
+        x = rnd.randrange(0, 116)
+        y = rnd.randrange(HORIZON + 3, 120)
+        if abs(y - ISLAND_C[1]) < 10 and abs(x - ISLAND_C[0]) < 30:
+            continue
+        ln = 2 + (y - HORIZON) // 14
+        d.line([(x, y), (x + ln, y)], fill=sea_hi)
+    # the cloud bank: overlapping puffs along y 34-48, lit tops, dark undersides
+    for x in range(-6, 126, 9):
+        r = rnd.randrange(6, 10)
+        y = 40 + rnd.randrange(-3, 3)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=bank)
+        d.ellipse([x - r + 2, y - r, x + r - 3, y - r + 4], fill=bank_hi)
+    for x in range(-2, 124, 7):
+        r = rnd.randrange(4, 7)
+        y = 47 + rnd.randrange(-1, 2)
+        d.ellipse([x - r, y - r // 2, x + r, y + r // 2], fill=bank_lo)
+    # a few wispy streaks higher up, kept clear of the text
+    for (x, y, w) in [(4, 30, 16), (60, 31, 22), (92, 29, 14)]:
+        d.line([(x, y), (x + w, y)], fill=bank_hi if not night else bank)
+    return img
+
+
 def foreground(night):
     img = Image.new("RGBA", (120, 120))
     d = ImageDraw.Draw(img)
@@ -478,14 +520,15 @@ def gull_frames():
     return [a, b]
 
 
-def cloud():
+def cloud(dark=False):
     img = Image.new("RGBA", (64, 14))
     d = ImageDraw.Draw(img)
     for (x, y, r) in [(8, 9, 5), (16, 6, 6), (26, 5, 7), (36, 7, 6), (46, 9, 5), (55, 10, 4)]:
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(236, 240, 246))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(120, 130, 146) if dark else (236, 240, 246))
+    under = (88, 96, 110) if dark else (200, 210, 224)
     for (x, y, r) in [(14, 11, 4), (30, 11, 4), (44, 11, 4)]:
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(200, 210, 224))
-    d.rectangle([3, 11, 60, 13], fill=(200, 210, 224))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=under)
+    d.rectangle([3, 11, 60, 13], fill=under)
     return img
 
 
@@ -582,6 +625,9 @@ def build():
     save(foreground(True), OUT / "images/island-night.png")
     save(ship(), OUT / "images/ship.png")
     save(cloud(), OUT / "images/cloud.png")
+    save(cloud(dark=True), OUT / "images/cloud-dark.png")
+    save(overcast(False), OUT / "images/overcast-day.png")
+    save(overcast(True), OUT / "images/overcast-night.png")
 
     def anim(name, frames, double=True):
         d = OUT / "animations" / name
@@ -613,7 +659,9 @@ def build():
 
     rain_codes = [[51, 67], [80, 82], [95, 99]]
     snow_codes = [[71, 77], [85, 86]]
-    cloud_codes = [[2, 3], [45, 99]]
+    cloud_codes = [[1, 2]]                 # partly cloudy: a white cloud drifts by
+    overcast_codes = [[3, 3], [45, 99]]    # overcast, fog, drizzle, rain, snow, storms
+    clear_codes = [[0, 2]]                 # sun or moon visible
     shadow = "#0b1420"
 
     def text(id_, x, y, value, size, color, anchor="top-left", bind=None):
@@ -637,19 +685,26 @@ def build():
     layers = [
         {"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/day.png"},
         {"id": "sun-glow", "type": "shape", "shape": "circle", "x": 212, "y": 26, "radius": 15,
-         "fill": "#ffe9a0", "show": [{"source": "wx.code", "in": [[0, 3]], "missing": True}]},
+         "fill": "#ffe9a0", "show": [{"source": "wx.code", "in": clear_codes, "missing": True}]},
         {"id": "sun", "type": "shape", "shape": "circle", "x": 212, "y": 26, "radius": 11,
-         "fill": "#ffd23f", "show": [{"source": "wx.code", "in": [[0, 3]], "missing": True}]},
+         "fill": "#ffd23f", "show": [{"source": "wx.code", "in": clear_codes, "missing": True}]},
+        {"id": "sky-overcast", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png",
+         "show": [{"source": "wx.code", "in": overcast_codes}]},
         # Night sky: from the weather feed's is_day, or by the clock when there is no data.
         {"id": "sky-night", "type": "image", "x": 0, "y": 0, "source": "images/night.png",
          "show": [{"source": "wx.day", "in": [[0, 0]]}]},
         {"id": "sky-night-fb", "type": "image", "x": 0, "y": 0, "source": "images/night.png",
          "show": [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]},
-        moon("moon", [{"source": "wx.day", "in": [[0, 0]]}]),
+        {"id": "sky-night-overcast", "type": "image", "x": 0, "y": 0, "source": "images/overcast-night.png",
+         "show": [{"source": "wx.day", "in": [[0, 0]]}, {"source": "wx.code", "in": overcast_codes}]},
+        moon("moon", [{"source": "wx.day", "in": [[0, 0]]}, {"source": "wx.code", "in": clear_codes}]),
         moon("moon-fb", [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]),
         {"id": "cloud", "type": "image", "x": -128, "y": 86, "source": "images/cloud.png",
          "bind": {"x": {"source": "time.minute", "input": [0, 59], "output": [-128, 240]}},
          "show": [{"source": "wx.code", "in": cloud_codes}]},
+        {"id": "cloud-dark", "type": "image", "x": 240, "y": 66, "source": "images/cloud-dark.png",
+         "bind": {"x": {"source": "time.minute", "input": [0, 59], "output": [240, -128]}},
+         "show": [{"source": "wx.code", "in": overcast_codes}]},
         {"id": "ship", "type": "image", "x": -40, "y": scr(HORIZON) - 18, "source": "images/ship.png",
          "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [-36, 240]}},
          "show": [{"source": "time.minute", "in": [[30, 30]]}]},
