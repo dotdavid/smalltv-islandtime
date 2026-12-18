@@ -4,7 +4,9 @@
 An original castaway on a tiny island. Art is drawn at half resolution
 (120x120 scene) and doubled with nearest-neighbour for a chunky pixel look.
 
-    python3 make_theme.py            # writes ./source/ (the theme source folder)
+    python3 make_theme.py                      # sources/island-time/
+    python3 make_theme.py --edition christmas  # sources/island-time-christmas/
+    python3 make_theme.py --all                # the base theme and every edition
 """
 import json
 import math
@@ -14,7 +16,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parent / "source"
+ROOT = Path(__file__).resolve().parent
 S = 2  # half-res -> screen scale
 
 # ---------------------------------------------------------------- palette
@@ -499,6 +501,316 @@ def frames_sleep():
     return out
 
 
+
+# ---------------------------------------------------------------- more activities
+STAND_NOARM = """
+...YYY...
+.YYYYYYy.
+...SSE...
+...BBB...
+..sBBBs..
+.SSSSSS..
+.S.SSS...
+.S.SSS...
+...PPP...
+...PpP...
+...S.S...
+...S.S...
+..SS.SS..
+"""
+
+ARMS_OUT = """
+...YYY...
+.YYYYYYy.
+...SSE...
+...BBB...
+SSsBBBsSS
+..SSSSS..
+...SSS...
+...SSS...
+...PPP...
+...PpP...
+...S.S...
+...S.S...
+..SS.SS..
+"""
+
+YAWN = """
+S.......S
+S.YYY...S
+SYYYYYYyS
+.S.SSE.S.
+.S.BKB.S.
+..SBBBS..
+...SSS...
+...SSS...
+...PPP...
+...PpP...
+...S.S...
+...S.S...
+..SS.SS..
+"""
+
+KNEEL_A = """
+...YYY...
+.YYYYYYy.
+...SSE...
+...BBB...
+..sBBBSS.
+..SSSS.S.
+..SSSS...
+..PPPP...
+..PpSSS..
+..SS.....
+"""
+
+KNEEL_B = """
+...YYY...
+.YYYYYYy.
+...SSE...
+...BBB...
+..sBBBs..
+..SSSSSSS
+..SSSS...
+..PPPP...
+..PpSSS..
+..SS.....
+"""
+
+LIE = """
+.....S.........
+.....S.........
+.SE..S.........
+SSBBSSSSSSPPPSS
+.SBB.SSSS..SS.S
+"""
+
+NUT = (92, 58, 26)
+FIRE_X = 70          # campfire centre (half-res scene x), on the right of the island
+
+
+def kneel_y():
+    return FEET_Y - 9
+
+
+def frames_stretch():
+    """Morning: stretch, arms up, a big yawn."""
+    seq = [STAND, ARMS_OUT, WAVE_A, YAWN, YAWN, WAVE_A, ARMS_OUT, STAND]
+    out = []
+    for spr in seq:
+        img = box_img()
+        blit(img, spr, bx(56), stand_y(spr))
+        out.append(img)
+    return out
+
+
+def frames_breakfast():
+    """Morning: bash a coconut on a rock, then drink from it."""
+    out = []
+    sx, sy = bx(52), FEET_Y - 9
+    rock = (bx(63), by(83))
+    for f in range(8):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        d.rectangle([rock[0], rock[1] + 1, rock[0] + 3, rock[1] + 3], fill=(128, 128, 136))
+        d.point((rock[0] + 1, rock[1] + 1), fill=(170, 170, 178))
+        blit(img, SIT, sx, sy)
+        if f in (0, 2):
+            d.rectangle([sx + 8, sy + 1, sx + 9, sy + 2], fill=NUT)          # raised
+        elif f == 1:
+            d.rectangle([rock[0] + 1, rock[1] - 1, rock[0] + 2, rock[1]], fill=NUT)
+            d.point([(rock[0] - 1, rock[1] - 2), (rock[0] + 4, rock[1] - 2)], fill=(255, 255, 255))
+        elif f == 3:
+            d.point([(rock[0], rock[1]), (rock[0] + 3, rock[1])], fill=NUT)   # cracked halves
+            d.point([(rock[0] + 1, rock[1]), (rock[0] + 2, rock[1])], fill=(250, 250, 240))
+            d.point([(rock[0] - 1, rock[1] - 2), (rock[0] + 4, rock[1] - 2), (rock[0] + 1, rock[1] - 3)],
+                    fill=(255, 255, 255))
+        elif f < 7:
+            d.rectangle([sx + 5, sy + 1, sx + 6, sy + 2], fill=NUT)          # drinking
+            d.point((sx + 5, sy + 1), fill=(250, 250, 240))
+        else:
+            d.point([(sx + 9, FEET_Y), (sx + 10, FEET_Y)], fill=NUT)          # empty shell
+        out.append(img)
+    return out
+
+
+def frames_tally():
+    """Morning: scratch another day onto the tally stone."""
+    out = []
+    sx = bx(60)
+    stone = (bx(70), by(79))
+    for f in range(8):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        d.rectangle([stone[0], stone[1], stone[0] + 14, stone[1] + 7], fill=(176, 176, 184))
+        d.line([(stone[0], stone[1]), (stone[0] + 14, stone[1])], fill=(206, 206, 214))
+        d.line([(stone[0], stone[1] + 7), (stone[0] + 14, stone[1] + 7)], fill=(136, 136, 146))
+        mark = (56, 56, 68)
+        for k in range(4):                          # one full gate: |||| struck through
+            x = stone[0] + 2 + k * 2
+            d.line([(x, stone[1] + 2), (x, stone[1] + 5)], fill=mark)
+        d.line([(stone[0] + 1, stone[1] + 5), (stone[0] + 9, stone[1] + 2)], fill=mark)
+        extra = min(2, 1 + f // 4)                 # the next gate grows
+        for k in range(extra):
+            x = stone[0] + 11 + k * 2
+            d.line([(x, stone[1] + 2), (x, stone[1] + 5)], fill=mark)
+        blit(img, KNEEL_A if f % 2 == 0 else KNEEL_B, sx, kneel_y())
+        out.append(img)
+    return out
+
+
+def draw_raft(d):
+    x0, y0 = bx(71), by(83)
+    for k, ln in enumerate([12, 12, 9]):
+        y = y0 + k
+        d.line([(x0, y), (x0 + ln - 1, y)], fill=(139, 90, 43))
+        d.point([(x0, y), (x0 + ln - 1, y)], fill=(96, 60, 28))
+    d.line([(x0 + 3, y0 - 1), (x0 + 3, y0 + 2)], fill=(200, 180, 120))   # rope
+    d.line([(x0 + 8, y0 - 1), (x0 + 8, y0 + 2)], fill=(200, 180, 120))
+
+
+def frames_raft():
+    """Afternoon: hammering away at a raft he never finishes."""
+    out = []
+    sx, sy = bx(60), stand_y(STAND_NOARM)
+    wood, iron = (150, 100, 50), (90, 90, 100)
+    for f in range(8):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        draw_raft(d)
+        blit(img, STAND_NOARM, sx, sy)
+        sh = (sx + 6, sy + 5)
+        if f in (6, 7):                            # break: wipe his brow
+            d.line([sh, (sx + 6, sy + 3)], fill=P["S"])
+            d.point((sx + 7, sy + 7), fill=P["S"])
+        elif f % 2 == 0:                           # hammer up
+            hand = (sx + 8, sy + 3)
+            d.line([sh, hand], fill=P["S"])
+            d.line([hand, (sx + 9, sy)], fill=wood)
+            d.rectangle([sx + 8, sy - 1, sx + 10, sy - 1], fill=iron)
+        else:                                      # hammer down on the raft
+            hand = (sx + 9, sy + 6)
+            d.line([sh, hand], fill=P["S"])
+            d.line([hand, (sx + 11, sy + 8)], fill=wood)
+            d.rectangle([sx + 11, sy + 8, sx + 12, sy + 9], fill=iron)
+            d.point([(sx + 13, sy + 7), (sx + 14, sy + 9), (sx + 12, sy + 6)], fill=(255, 255, 255))
+        out.append(img)
+    return out
+
+
+def frames_sandcastle():
+    """Afternoon: patting a sandcastle into shape; the flag goes on at the end."""
+    out = []
+    sx = bx(52)
+    cx0, cy0 = bx(62), by(84)
+    wall, shade = (226, 190, 118), (196, 160, 92)
+    for f in range(8):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        d.rectangle([cx0, cy0, cx0 + 8, cy0 + 2], fill=wall)
+        d.line([(cx0, cy0 + 2), (cx0 + 8, cy0 + 2)], fill=shade)
+        towers = [(cx0, 3), (cx0 + 3, 5), (cx0 + 6, 3)] if f >= 2 else [(cx0, 2), (cx0 + 6, 2)]
+        for (tx, th) in towers:
+            d.rectangle([tx, cy0 - th, tx + 2, cy0 - 1], fill=wall)
+            d.point([(tx, cy0 - th - 1), (tx + 2, cy0 - th - 1)], fill=wall)
+        if f >= 5:
+            d.line([(cx0 + 4, cy0 - 9), (cx0 + 4, cy0 - 6)], fill=(90, 60, 30))
+            d.line([(cx0 + 5, cy0 - 9), (cx0 + 6, cy0 - 8)], fill=(230, 50, 50))
+            d.point((cx0 + 5, cy0 - 8), fill=(230, 50, 50))
+        blit(img, KNEEL_A if f % 2 == 0 else KNEEL_B, sx, kneel_y())
+        out.append(img)
+    return out
+
+
+def frames_juggle():
+    """Afternoon: juggling three coconuts."""
+    out = []
+    sx, sy = bx(56), stand_y(ARMS_OUT)
+    for f in range(8):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        blit(img, STAND_NOARM, sx, sy)
+        up_side = f % 2
+        # hands: one up, one down, alternating
+        d.point((sx + 7, sy + (4 if up_side else 6)), fill=P["S"])
+        d.point((sx + 1, sy + (6 if up_side else 4)), fill=P["S"])
+        cx, cy = sx + 4, sy - 6
+        for k in range(3):
+            a = f * math.pi / 4 + k * 2 * math.pi / 3
+            x, y = cx + round(math.cos(a) * 5), cy + round(math.sin(a) * 3)
+            d.rectangle([x, y, x + 1, y + 1], fill=NUT)
+        out.append(img)
+    return out
+
+
+def draw_fire(d, f):
+    x0, y0 = bx(FIRE_X), by(86)
+    d.line([(x0 - 3, y0), (x0 + 3, y0 - 1)], fill=(110, 70, 34))
+    d.line([(x0 - 3, y0 - 1), (x0 + 3, y0)], fill=(110, 70, 34))
+    heights = [[2, 4, 5, 3, 2], [3, 5, 4, 4, 1], [2, 3, 6, 3, 2], [1, 4, 5, 5, 2]][f % 4]
+    for i, h in enumerate(heights):
+        x = x0 - 2 + i
+        for j in range(h):
+            y = y0 - 1 - j
+            col = (220, 60, 30) if j < 1 else (250, 140, 30) if j < h - 1 else (255, 220, 80)
+            d.point((x, y), fill=col)
+    spark = [(x0 - 1, y0 - 8), (x0 + 2, y0 - 9), (x0, y0 - 10), (x0 + 1, y0 - 7)][f % 4]
+    d.point(spark, fill=(255, 230, 120))
+
+
+def frames_campfire():
+    """Evening: warming his hands by the fire."""
+    out = []
+    sx, sy = bx(56), FEET_Y - 9
+    for f in range(8):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        draw_fire(d, f)
+        blit(img, SIT, sx, sy)
+        out.append(img)
+    return out
+
+
+def frames_roast():
+    """Evening: a fish on a stick over the fire."""
+    out = []
+    sx, sy = bx(56), FEET_Y - 9
+    for f in range(8):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        draw_fire(d, f)
+        blit(img, SIT, sx, sy)
+        tip = (bx(FIRE_X) + 1, by(77))
+        d.line([(sx + 8, sy + 5), tip], fill=(130, 90, 50))
+        flip = (f // 4) % 2
+        fish = (170, 180, 190) if not flip else (210, 140, 70)
+        d.rectangle([tip[0] - 1, tip[1] + 1, tip[0] + 2, tip[1] + 2], fill=fish)
+        d.point((tip[0] + 3, tip[1] + 1 + (f % 2)), fill=fish)
+        if f % 4 == 3:
+            d.point([(tip[0], tip[1] - 2), (tip[0] + 1, tip[1] - 4)], fill=(235, 235, 235))
+        out.append(img)
+    return out
+
+
+def frames_stargaze():
+    """Evening: lying back by the fire, pointing out the stars."""
+    out = []
+    lx, ly = bx(48), FEET_Y - 4
+    for f in range(8):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        draw_fire(d, f)
+        blit(img, LIE, lx, ly)
+        blit(img, "YYY\n.y.", lx - 4, ly + 3)            # hat on the sand
+        tx, ty = lx + 5, ly - 6
+        if f % 2:
+            d.point([(tx, ty), (tx - 1, ty), (tx + 1, ty), (tx, ty - 1), (tx, ty + 1)], fill=(255, 250, 200))
+        else:
+            d.point((tx, ty), fill=(255, 250, 200))
+        out.append(img)
+    return out
+
+
 # ---------------------------------------------------------------- extras
 def ship():
     img = Image.new("RGBA", (18, 10))
@@ -609,50 +921,254 @@ def moon_frames():
     return out
 
 
+
+# ---------------------------------------------------------------- date easter eggs
+# Full-scene overlays (120x120 half-res, transparent), drawn in scene coordinates.
+
+def scene():
+    return Image.new("RGBA", (120, 120))
+
+
+def trunk_points():
+    x0, y0 = TRUNK_BASE
+    x1, y1 = CROWN
+    pts = []
+    for i in range(0, 21):
+        t = i / 20
+        pts.append((round(x0 + (x1 - x0) * t + math.sin(t * math.pi) * -3), round(y0 + (y1 - y0) * t)))
+    return pts
+
+
+def sun_image():
+    img = Image.new("RGBA", (32, 32))
+    d = ImageDraw.Draw(img)
+    d.ellipse([1, 1, 31, 31], fill=(255, 233, 160))
+    d.ellipse([5, 5, 27, 27], fill=(255, 210, 63))
+    return img
+
+
+def frames_christmas():
+    """Snow on the island and the palm, a snowman, a present and twinkling lights."""
+    out = []
+    snow = (240, 245, 255)
+    bulbs = [(230, 50, 50), (60, 200, 90), (255, 210, 60), (80, 150, 255)]
+    pts = trunk_points()
+    cx, cy = CROWN
+    fronds = [(-16, 6), (-12, -4), (-4, -9), (6, -8), (14, -2), (17, 7), (-18, 13), (10, 12)]
+    for f in range(2):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        # snow lying on the island top
+        d.ellipse([37, 85, 83, 91], fill=snow)
+        d.ellipse([40, 84, 78, 88], fill=(255, 255, 255))
+        # snow along the top of each frond
+        for (dx, dy) in fronds:
+            for k in range(3, 10):
+                t = k / 10
+                x = cx + dx * t
+                y = cy + dy * t - 4 * math.sin(t * math.pi) * 0.5 - 1
+                d.point((round(x), round(y)), fill=snow)
+        # fairy lights wound round the trunk
+        for i, (x, y) in enumerate(pts[1:16]):
+            if i % 2 == 0:
+                d.point((x + (1 if i % 4 == 0 else -1), y), fill=bulbs[(i // 2 + f) % 4])
+        # present by the trunk
+        d.rectangle([37, 82, 41, 86], fill=(200, 40, 50))
+        d.line([(39, 82), (39, 86)], fill=(255, 215, 80))
+        d.line([(37, 84), (41, 84)], fill=(255, 215, 80))
+        d.point([(38, 81), (40, 81)], fill=(255, 215, 80))
+        # snowman on the right of the island
+        d.ellipse([77, 80, 83, 86], fill=(255, 255, 255))
+        d.ellipse([78, 76, 82, 80], fill=(255, 255, 255))
+        d.rectangle([78, 75, 82, 75], fill=(30, 30, 30))
+        d.rectangle([79, 72, 81, 74], fill=(30, 30, 30))
+        d.point([(79, 77), (81, 77)], fill=(30, 30, 30))
+        d.point((82, 78), fill=(255, 140, 40))
+        d.point([(80, 82), (80, 84)], fill=(30, 30, 30))
+        out.append(img)
+    return out
+
+
+def frames_halloween():
+    """A flickering jack-o'-lantern and bats flapping across the sky."""
+    out = []
+    bats = [(20, 42), (70, 50), (105, 40)]
+    for f in range(6):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        # pumpkin, left of the trunk
+        d.ellipse([35, 81, 42, 87], fill=(235, 120, 20))
+        d.line([(38, 81), (38, 86)], fill=(200, 96, 16))
+        d.rectangle([38, 79, 39, 80], fill=(60, 140, 50))
+        glow = (255, 230, 90) if f % 3 else (255, 170, 40)
+        d.point([(37, 83), (40, 83)], fill=glow)             # eyes
+        d.line([(37, 85), (40, 85)], fill=glow)              # grin
+        d.point((38, 86), fill=glow)
+        # bats
+        up_ = ["X.....X", ".XX.XX.", "...X..."]
+        down = ["...X...", ".XX.XX.", "X.....X"]
+        for k, (bx0, by0) in enumerate(bats):
+            x = (bx0 - f * 5 - k * 3) % 134 - 8
+            y = by0 + (1 if (f + k) % 2 else 0)
+            spr = up_ if (f + k) % 2 else down
+            for j, row in enumerate(spr):
+                for i, ch in enumerate(row):
+                    if ch == "X":
+                        d.point((x + i, y + j), fill=(34, 16, 40))
+        out.append(img)
+    return out
+
+
+HEART = """
+.X.X.
+XXXXX
+.XXX.
+..X..
+"""
+
+
+def heart(d, x, y, col):
+    for j, row in enumerate(grid(HEART)):
+        for i, ch in enumerate(row):
+            if ch == "X":
+                d.point((x + i, y + j), fill=col)
+
+
+def frames_valentine():
+    """A heart drawn in the sand and hearts floating up from the island."""
+    out = []
+    for f in range(6):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        heart(d, 63, 91, (214, 70, 96))
+        for k in range(3):
+            phase = (f + k * 2) % 6
+            x = 56 + k * 6 + (1 if phase % 2 else 0)
+            y = 78 - phase * 5
+            col = [(255, 90, 130), (255, 130, 170), (240, 60, 100)][k]
+            heart(d, x, y, col)
+        out.append(img)
+    return out
+
+
+def frames_fireworks():
+    """Three bursts in the sky band below the text, taking turns."""
+    out = []
+    bursts = [((26, 50), (255, 90, 160), 0), ((94, 48), (255, 210, 70), 4), ((62, 54), (90, 230, 140), 2)]
+    for f in range(8):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        for (bx0, by0), col, start in bursts:
+            age = (f - start) % 8
+            if age == 0:          # rocket trail rising
+                d.line([(bx0, by0 + 10), (bx0, by0 + 6)], fill=(255, 240, 200))
+                continue
+            if age > 4:
+                continue
+            r = [0, 4, 8, 11, 12][age]
+            fade = col if age < 4 else tuple(c // 2 for c in col)
+            if age == 1:
+                d.rectangle([bx0 - 1, by0 - 1, bx0 + 1, by0 + 1], fill=(255, 255, 255))
+            for k in range(16):
+                a = k * math.pi / 8
+                drop = age // 3
+                x = bx0 + round(math.cos(a) * r)
+                y = by0 + round(math.sin(a) * r) + drop
+                x2 = bx0 + round(math.cos(a) * (r - 2))
+                y2 = by0 + round(math.sin(a) * (r - 2)) + drop
+                d.line([(x2, y2), (x, y)], fill=fade)
+                if age in (2, 3):
+                    d.point((bx0 + round(math.cos(a) * (r - 4)), by0 + round(math.sin(a) * (r - 4))),
+                            fill=(255, 255, 255))
+        out.append(img)
+    return out
+
+
+def shark_fin():
+    img = Image.new("RGBA", (10, 7))
+    d = ImageDraw.Draw(img)
+    d.polygon([(2, 5), (6, 0), (7, 5)], fill=(96, 108, 120))
+    d.line([(6, 0), (7, 5)], fill=(150, 162, 174))
+    d.line([(0, 6), (9, 6)], fill=(220, 240, 255))
+    return img
+
+
 # ---------------------------------------------------------------- theme.json
 def scr(v):
     return v * S
 
 
-def build():
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    (OUT / "images").mkdir(parents=True)
+EDITIONS = {
+    # name: (theme id, theme name, hat colour, hat band)
+    None: ("island-time", "Island Time", (232, 192, 96), (176, 128, 56)),
+    "christmas": ("island-time-christmas", "Island Time: Christmas", (210, 40, 40), (245, 245, 245)),
+    "halloween": ("island-time-halloween", "Island Time: Halloween", (96, 48, 140), (245, 150, 40)),
+    "valentine": ("island-time-valentine", "Island Time: Valentine", (240, 120, 170), (200, 40, 90)),
+}
+VERSION = "1.0.0"
 
-    save(background(False), OUT / "images/day.png")
-    save(background(True), OUT / "images/night.png")
-    save(foreground(False), OUT / "images/island-day.png")
-    save(foreground(True), OUT / "images/island-night.png")
-    save(ship(), OUT / "images/ship.png")
-    save(cloud(), OUT / "images/cloud.png")
-    save(cloud(dark=True), OUT / "images/cloud-dark.png")
-    save(overcast(False), OUT / "images/overcast-day.png")
-    save(overcast(True), OUT / "images/overcast-night.png")
+# Activity groups in the "castaway" animation (8 frames each).
+FISH, WALK, WAVE, BONK, STRETCH, BREAKFAST, TALLY, RAFT, CASTLE, JUGGLE, CAMPFIRE, ROAST, STARS = range(13)
+
+
+def schedule(*pairs):
+    return [{"at": at, "frame": g} for at, g in pairs]
+
+
+# Each part of the day gets its own minute-by-minute schedule (at most 16 changes).
+# Every one keeps the :30 ship and wave.
+MORNING = schedule((0, STRETCH), (6, BREAKFAST), (15, TALLY), (20, WALK), (23, FISH), (30, WAVE),
+                   (31, FISH), (40, JUGGLE), (46, FISH), (52, WALK), (55, FISH))
+DAYTIME = schedule((0, FISH), (8, RAFT), (14, WALK), (17, FISH), (20, BONK), (21, CASTLE), (28, WALK),
+                   (30, WAVE), (31, FISH), (38, JUGGLE), (42, RAFT), (48, WALK), (50, BONK), (51, FISH))
+EVENING = schedule((0, CAMPFIRE), (10, ROAST), (20, CAMPFIRE), (28, WALK), (30, WAVE), (31, STARS),
+                   (42, CAMPFIRE), (50, ROAST), (56, STARS))
+
+
+def build(edition=None):
+    theme_id, theme_name, hat, band = EDITIONS[edition]
+    out = ROOT / "sources" / theme_id
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "images").mkdir(parents=True)
+    P["Y"], P["y"] = hat, band                      # the edition's hat
+
+    save(background(False), out / "images/day.png")
+    save(background(True), out / "images/night.png")
+    save(foreground(False), out / "images/island-day.png")
+    save(foreground(True), out / "images/island-night.png")
+    save(ship(), out / "images/ship.png")
+    save(cloud(), out / "images/cloud.png")
+    save(cloud(dark=True), out / "images/cloud-dark.png")
+    save(overcast(False), out / "images/overcast-day.png")
+    save(overcast(True), out / "images/overcast-night.png")
+    sun_image().save(out / "images/sun.png")
+    save(shark_fin(), out / "images/shark.png")
 
     def anim(name, frames, double=True):
-        d = OUT / "animations" / name
+        d = out / "animations" / name
         d.mkdir(parents=True, exist_ok=True)
         for i, fr in enumerate(frames):
             (up(fr) if double else fr).save(d / f"{i:03d}.png")
         f0 = up(frames[0]) if double else frames[0]
-        return f0.size
+        return f0.size, len(frames)
 
-    day = frames_fishing() + frames_walk() + frames_wave() + frames_coconut()
-    cw, ch = anim("castaway", day)
+    acts = (frames_fishing() + frames_walk() + frames_wave() + frames_coconut()
+            + frames_stretch() + frames_breakfast() + frames_tally() + frames_raft()
+            + frames_sandcastle() + frames_juggle() + frames_campfire() + frames_roast()
+            + frames_stargaze())
+    (cw, ch), n_acts = anim("castaway", acts)
     anim("sleep", frames_sleep())
-    gw, gh = anim("gull", gull_frames())
-    rw, rh = anim("rain", rain_frames())
+    (gw, gh), _ = anim("gull", gull_frames())
+    (rw, rh), _ = anim("rain", rain_frames())
     anim("snow", snow_frames())
-    fw, fh = anim("foam", foam_frames())
-    mw, mh = anim("moon", moon_frames(), double=False)
+    (fw, fh), _ = anim("foam", foam_frames())
+    (mw, mh), _ = anim("moon", moon_frames(), double=False)
+    anim("fireworks", frames_fireworks())
+    if edition:
+        anim(edition, {"christmas": frames_christmas, "halloween": frames_halloween,
+                       "valentine": frames_valentine}[edition]())
 
-    # Groups in "castaway": 0 fishing, 1 walk, 2 wave, 3 coconut.
-    minute_stops = [
-        {"at": 0, "frame": 0}, {"at": 10, "frame": 1}, {"at": 13, "frame": 0},
-        {"at": 20, "frame": 3}, {"at": 21, "frame": 0}, {"at": 28, "frame": 1},
-        {"at": 30, "frame": 2}, {"at": 31, "frame": 0}, {"at": 42, "frame": 1},
-        {"at": 45, "frame": 0}, {"at": 50, "frame": 3}, {"at": 51, "frame": 0},
-    ]
     NIGHT_H = [[0, 6], [22, 23]]          # he sleeps 22:00-06:59
     DARK_FALLBACK = [[0, 6], [19, 23]]    # sky when there is no weather data
     missing_only = {"source": "wx.day", "in": [[-99, -98]], "missing": True}
@@ -663,6 +1179,35 @@ def build():
     overcast_codes = [[3, 3], [45, 99]]    # overcast, fog, drizzle, rain, snow, storms
     clear_codes = [[0, 2]]                 # sun or moon visible
     shadow = "#0b1420"
+
+    def on_days(x0, y0, first, last):
+        """Bindings that park a layer off-screen except on days first..last of the month.
+        x jumps on screen at `first`, y jumps off again after `last` (clamped mappings),
+        so a date window costs no show rules."""
+        return {"x": {"source": "time.day", "input": [first - 1, first], "output": [-240, x0]},
+                "y": {"source": "time.day", "input": [last, last + 1], "output": [y0, 479]}}
+
+    def month(m):
+        return {"source": "time.month", "in": [[m, m]]}
+
+    def fireworks(id_, m, day, hours):
+        return {"id": id_, "type": "animation", "x": -240, "y": 0, "width": 240, "height": 240,
+                "source": "animations/fireworks", "frames": 8, "fps": 5, "loop": True,
+                "bind": on_days(0, 0, day, day),
+                "show": [month(m), {"source": "time.hour", "in": hours}]}
+
+    def overlay(id_, src, frames, fps, y=0, h=240):
+        return {"id": id_, "type": "animation", "x": 0, "y": y, "width": 240, "height": h,
+                "source": "animations/" + src, "frames": frames, "fps": fps, "loop": True}
+
+    def castaway(id_, hours, stops, missing=False):
+        rule = {"source": "time.hour", "in": hours}
+        if missing:
+            rule["missing"] = True
+        return {"id": id_, "type": "animation", "x": scr(BOX[0]), "y": scr(BOX[1]), "width": cw,
+                "height": ch, "source": "animations/castaway", "frames": n_acts, "fps": 3, "loop": True,
+                "bind": {"frame": {"source": "time.minute", "stops": stops, "group": 8}},
+                "show": [rule]}
 
     def text(id_, x, y, value, size, color, anchor="top-left", bind=None):
         lay = [{"id": id_ + "-sh", "type": "text", "x": x + 2, "y": y + 2, "anchor": anchor,
@@ -684,12 +1229,14 @@ def build():
 
     layers = [
         {"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/day.png"},
-        {"id": "sun-glow", "type": "shape", "shape": "circle", "x": 212, "y": 26, "radius": 15,
-         "fill": "#ffe9a0", "show": [{"source": "wx.code", "in": clear_codes, "missing": True}]},
-        {"id": "sun", "type": "shape", "shape": "circle", "x": 212, "y": 26, "radius": 11,
-         "fill": "#ffd23f", "show": [{"source": "wx.code", "in": clear_codes, "missing": True}]},
+        {"id": "sun", "type": "image", "x": 196, "y": 10, "source": "images/sun.png",
+         "show": [{"source": "wx.code", "in": clear_codes, "missing": True}]},
         {"id": "sky-overcast", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png",
          "show": [{"source": "wx.code", "in": overcast_codes}]},
+    ]
+    if edition == "christmas":            # a white Christmas whatever the forecast says
+        layers.append({"id": "xmas-sky", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png"})
+    layers += [
         # Night sky: from the weather feed's is_day, or by the clock when there is no data.
         {"id": "sky-night", "type": "image", "x": 0, "y": 0, "source": "images/night.png",
          "show": [{"source": "wx.day", "in": [[0, 0]]}]},
@@ -699,6 +1246,9 @@ def build():
          "show": [{"source": "wx.day", "in": [[0, 0]]}, {"source": "wx.code", "in": overcast_codes}]},
         moon("moon", [{"source": "wx.day", "in": [[0, 0]]}, {"source": "wx.code", "in": clear_codes}]),
         moon("moon-fb", [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]),
+        # New Year fireworks: New Year's Eve from 6 PM and the first hour of the year
+        fireworks("nye", 12, 31, [[18, 23]]),
+        fireworks("new-year", 1, 1, [[0, 0]]),
         {"id": "cloud", "type": "image", "x": -128, "y": 86, "source": "images/cloud.png",
          "bind": {"x": {"source": "time.minute", "input": [0, 59], "output": [-128, 240]}},
          "show": [{"source": "wx.code", "in": cloud_codes}]},
@@ -717,12 +1267,23 @@ def build():
          "show": [{"source": "wx.day", "in": [[0, 0]]}]},
         {"id": "island-night-fb", "type": "image", "x": 0, "y": 0, "source": "images/island-night.png",
          "show": [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]},
+    ]
+    if edition == "christmas":
+        layers.append(overlay("christmas", "christmas", 2, 1))
+    elif edition == "halloween":
+        layers.append(overlay("halloween", "halloween", 6, 4))
+    elif edition == "valentine":
+        layers.append(overlay("valentine", "valentine", 6, 3))
+    layers += [
+        # Friday the 13th: a shark fin circles past
+        {"id": "shark", "type": "image", "x": 250, "y": 206, "source": "images/shark.png",
+         "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [250, -24]}},
+         "show": [{"source": "time.weekday", "in": [[5, 5]]}, {"source": "time.day", "in": [[13, 13]]}]},
         {"id": "foam", "type": "animation", "x": scr(ISLAND_C[0] - 30), "y": scr(ISLAND_C[1] - 9),
          "width": fw, "height": fh, "source": "animations/foam", "frames": 4, "fps": 2, "loop": True},
-        {"id": "castaway", "type": "animation", "x": scr(BOX[0]), "y": scr(BOX[1]), "width": cw,
-         "height": ch, "source": "animations/castaway", "frames": 32, "fps": 3, "loop": True,
-         "bind": {"frame": {"source": "time.minute", "stops": minute_stops, "group": 8}},
-         "show": [{"source": "time.hour", "in": [[7, 21]], "missing": True}]},
+        castaway("morning", [[7, 10]], MORNING),
+        castaway("daytime", [[11, 16]], DAYTIME, missing=True),    # also shown before the clock is set
+        castaway("evening", [[17, 21]], EVENING),
         {"id": "sleeper", "type": "animation", "x": scr(BOX[0]), "y": scr(BOX[1]), "width": cw,
          "height": ch, "source": "animations/sleep", "frames": 4, "fps": 1, "loop": True,
          "show": [{"source": "time.hour", "in": NIGHT_H}]},
@@ -733,6 +1294,9 @@ def build():
          "source": "animations/snow", "frames": 4, "fps": 3, "loop": True,
          "show": [{"source": "wx.code", "in": snow_codes}]},
     ]
+    if edition == "christmas":
+        layers.append({"id": "xmas-snow", "type": "animation", "x": 0, "y": 80, "width": rw, "height": rh,
+                       "source": "animations/snow", "frames": 4, "fps": 3, "loop": True})
     layers += text("time", 10, 8, "{hh}:{MM}", 40, "#fffbe8")
     layers += text("ampm", 164, 32, "{AMPM}", 16, "#ffe08a")
     layers += text("date", 12, 56, "{WD} {DD} {MON}", 16, "#fff1c9")
@@ -743,7 +1307,7 @@ def build():
 
     theme = {
         "spec": 2,
-        "theme": {"id": "island-time", "name": "Island Time", "author": "dotdavid", "version": "1.0.0"},
+        "theme": {"id": theme_id, "name": theme_name, "author": "dotdavid", "version": VERSION},
         "display": {"width": 240, "height": 240, "background": "#40a0f0"},
         "data": [{
             "id": "wx", "interval": 900, "insecureTls": True, "location": True,
@@ -754,9 +1318,21 @@ def build():
                        {"id": "day", "path": "current.is_day"}]}],
         "layers": layers,
     }
-    (OUT / "theme.json").write_text(json.dumps(theme, indent=2) + "\n")
-    print(f"wrote {OUT} ({len(layers)} layers)")
+    # One layer per line: readable and diffable, and well under the 16 KiB the
+    # firmware tools allow for theme.json on disk (fully indented JSON is not).
+    def one(v):
+        return json.dumps(v, separators=(", ", ": "))
+    body = ",\n".join(f'  "{k}": {one(v)}' for k, v in theme.items() if k != "layers")
+    lays = ",\n".join("    " + one(l) for l in theme["layers"])
+    (out / "theme.json").write_text("{\n" + body + ',\n  "layers": [\n' + lays + "\n  ]\n}\n")
+    print(f"wrote {out.relative_to(ROOT)} ({len(layers)} layers, {n_acts} activity frames)")
 
 
 if __name__ == "__main__":
-    build()
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--edition", choices=[e for e in EDITIONS if e], help="build one holiday edition")
+    ap.add_argument("--all", action="store_true", help="build the base theme and every edition")
+    args = ap.parse_args()
+    for ed in (list(EDITIONS) if args.all else [args.edition]):
+        build(ed)

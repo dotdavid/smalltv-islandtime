@@ -7,61 +7,92 @@
   <a href="https://open-meteo.com">Open-Meteo</a> (free, no account, no API key).
 </p>
 
+<p align="center">
+  <img src="preview.gif" alt="Island Time: a castaway waving at a passing ship" width="360"/>
+</p>
+
 ---
 
-## The theme
+## His day
+
+A castaway on a tiny island, with something different to do at each time of day.
+Half past every hour a ship sails along the horizon. He jumps and waves. It doesn't stop.
 
 <table>
 <tr>
-<td width="50%" valign="top">
-<img src="preview.gif" alt="Island Time: a castaway waving at a passing ship" width="100%"/>
-</td>
-<td width="50%" valign="top">
-
-### Island Time
-[`island-time.stheme`](island-time.stheme) · 52 KB
-
-A castaway on a tiny island, getting through his day:
-
-- **Fishing** most of the time, with the odd bite
-- **Pacing** the island at :10, :28 and :42
-- **Shaking the palm** at :20 and :50, until a coconut lands on his head
-- **Half past every hour** a ship sails along the horizon. He jumps and waves. It doesn't stop.
-- **A seagull** flies over every five minutes
-- **From 10 PM to 7 AM** he sleeps under his hat
-
-The sky changes at the real sunset, the moon shows the real phase, and the weather
-is live: grey skies and a cloud bank when it's overcast, rain or snow falling from it,
-and a white cloud drifting by on a partly cloudy day. 12-hour time with AM/PM, the date and the
-temperature.
-
-</td>
+<td width="33%" valign="top"><img src="preview-morning.gif" alt="Morning" width="100%"/><br/>
+<b>Morning</b> (7–11 AM)<br/><sub>Stretching and yawning, cracking a coconut for breakfast, scratching another day onto his tally stone</sub></td>
+<td width="33%" valign="top"><img src="preview-raft.gif" alt="Afternoon" width="100%"/><br/>
+<b>Daytime</b> (11 AM–5 PM)<br/><sub>Fishing, building a raft he never finishes, a sandcastle, juggling coconuts, and shaking the palm until a coconut lands on his head</sub></td>
+<td width="33%" valign="top"><img src="preview-evening.gif" alt="Evening" width="100%"/><br/>
+<b>Evening</b> (5–10 PM)<br/><sub>A campfire, a fish roasting on a stick, lying back and pointing out the stars</sub></td>
 </tr>
 <tr>
-<td><img src="preview-coconut.gif" alt="The coconut gag" width="100%"/><br/><sub>:20 and :50, coconut o'clock</sub></td>
-<td><img src="preview-night.gif" alt="Night: asleep under the moon" width="100%"/><br/><sub>Night: the moon phase is computed on the TV</sub></td>
-</tr>
-<tr>
-<td><img src="preview-rain.gif" alt="Rain" width="100%"/><br/><sub>Rain: grey skies, a cloud bank and a greyer sea</sub></td>
-<td></td>
+<td valign="top"><img src="preview-night.gif" alt="Night" width="100%"/><br/>
+<b>Night</b> (10 PM–7 AM)<br/><sub>Asleep under his hat. The moon shows its real phase.</sub></td>
+<td valign="top"><img src="preview-rain.gif" alt="Rain" width="100%"/><br/>
+<b>Live weather</b><br/><sub>Grey skies and a cloud bank when it's overcast, with rain or snow falling from it. A white cloud drifts by on a partly cloudy day.</sub></td>
+<td valign="top"><img src="preview-coconut.gif" alt="Coconut" width="100%"/><br/>
+<b>Every five minutes</b><br/><sub>A seagull flies over. And at :20 and :50, coconut o'clock.</sub></td>
 </tr>
 </table>
+
+The sky changes at the real sunset. On screen: 12-hour time with AM/PM, the date,
+and the temperature, which shifts from blue when it's cold to orange when it's hot.
+
+## Holiday editions
+
+The same island, dressed up, in separate files. Install the ones you like next to the
+everyday theme, and pick one under **Display → Theme clocks** when you're in the mood.
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="preview-christmas.gif" alt="Christmas edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-christmas.stheme"><b>Christmas</b></a><br/><sub>A white Christmas whatever the forecast: falling snow, a snowy island and palm, fairy lights, a present, a snowman, and a Santa hat</sub></td>
+<td width="33%" valign="top"><img src="preview-halloween.gif" alt="Halloween edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-halloween.stheme"><b>Halloween</b></a><br/><sub>A flickering jack-o'-lantern, bats across the sky, and a witch's hat</sub></td>
+<td width="33%" valign="top"><img src="preview-valentine.gif" alt="Valentine's edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-valentine.stheme"><b>Valentine's</b></a><br/><sub>A heart drawn in the sand, hearts floating up, and a pink hat</sub></td>
+</tr>
+</table>
+
+Download them from the [latest release](https://github.com/dotdavid/smalltv-islandtime/releases/latest):
+
+| File | Theme | Size |
+|---|---|---|
+| [`island-time.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time.stheme) | Island Time, the everyday theme | 105 KB |
+| [`island-time-christmas.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-christmas.stheme) | Island Time: Christmas | 109 KB |
+| [`island-time-halloween.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-halloween.stheme) | Island Time: Halloween | 113 KB |
+| [`island-time-valentine.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-valentine.stheme) | Island Time: Valentine | 113 KB |
+
+<details>
+<summary>And a couple of surprises on certain dates (spoilers)</summary>
+
+| Date | What happens |
+|---|---|
+| 31 December from 6 PM, and 1 January until 1 AM | Fireworks. He goes to bed at 10, so he sleeps through midnight. |
+| Every Friday the 13th | A shark fin circles the island |
+
+<img src="preview-newyear.gif" alt="New Year's Eve fireworks" width="50%"/>
+
+</details>
 
 ---
 
 ## Install
 
-You need **smalltv-mod 3.18.0 or later**. Island Time picks up the TV's own location
-for the weather, which needs a release after 3.17.0.
+You need **smalltv-mod 3.18.0 or later**. The theme picks up the TV's own location for
+the weather, which needs a release after 3.17.0.
 
-1. Download the `.stheme` file (open it on GitHub and press **Download raw file**)
+1. Download a `.stheme` file from the [latest release](https://github.com/dotdavid/smalltv-islandtime/releases/latest)
 2. In the TV's web UI, open **Display → Theme clocks → Install .stheme** and choose the file
 3. Press **Use theme**
 4. Under **Clock & night mode**, set your **timezone** and **location**
 5. Back in **Theme clocks**, tick the switch next to the theme that says it
    **sends the device location to api.open-meteo.com**. Until you tick it the
    weather shows `--C`, and the clock alone decides day and night (dark from 7 PM
-   to 7 AM).
+   to 7 AM). The switch turns off again whenever you reinstall a theme, and each
+   edition has its own.
 
 Or install from a shell on the same network, using the theme skill's script (see below):
 
@@ -69,39 +100,55 @@ Or install from a shell on the same network, using the theme skill's script (see
 python3 stheme.py install island-time.stheme --host <tv-ip> --password <web-password> --activate
 ```
 
+The TV won't replace the theme it is showing. To update one, switch the TV to another
+mode or theme first, then add `--replace`.
+
 ## Privacy
 
-The theme sends the TV's location, rounded to 2 decimal places (about 1 km), to
+Each theme sends the TV's location, rounded to 2 decimal places (about 1 km), to
 `api.open-meteo.com` every 15 minutes to fetch the temperature, the weather code and
 whether it is day. It sends nothing until you allow it per theme (step 5 above).
 
 ## Rebuild or remix
 
 Every picture is drawn by a single Python script with Pillow, so you can change the
-art, the colours or his schedule and rebuild:
+art, the colours or his schedule and rebuild. The `.stheme` files aren't checked in:
+GitHub Actions builds and validates them on every push, and publishes them when a
+version tag (`v1.0.0`) is pushed. To build locally:
 
 ```sh
-python3 make_theme.py                              # writes source/ (theme.json + PNGs)
-python3 stheme.py build source island-time.stheme  # pack it
+python3 make_theme.py --all            # writes sources/<theme id>/ (theme.json + PNGs) for every theme
+for d in sources/*/; do python3 stheme.py build "$d" "$(basename "$d").stheme"; done
 python3 stheme.py preview island-time.stheme preview --time 2026-09-23T11:30:20 --seconds 6 \
   --data wx.temp=19 --data wx.code=1 --data wx.day=1
 ```
 
+`python3 make_theme.py` on its own builds only the everyday theme, and
+`--edition christmas` (or `halloween`, `valentine`) builds one edition.
+
 `stheme.py` is the packer, validator and preview renderer from
 smalltv-mod's
 [`smalltv-theme-clock` skill](https://github.com/giovi321/smalltv-mod/tree/main/skills/smalltv-theme-clock).
-smalltv-mod's own `tools/smalltv_theme.py build` packs `source/` byte for byte the same.
+smalltv-mod's own `tools/smalltv_theme.py build` packs a `sources/` folder byte for
+byte the same.
 
-Ideas that fit the format: more activities in the `castaway` frame groups, a
-schedule change in `minute_stops`, or a rescue boat on a particular date (`time.month` and
-`time.day` in a `show` rule).
+Easy things to change:
+
+- **His schedule:** `MORNING`, `DAYTIME` and `EVENING` near the bottom of the script
+  list which activity starts at which minute
+- **New activities:** add a `frames_*()` function that draws 8 frames, append it to
+  `acts`, and give it a number in the activity list
+- **A new edition:** an entry in `EDITIONS` (theme id, name, hat colours), plus an overlay
 
 ## How it's built
 
 - **Pixel art** is drawn at 120×120 and doubled, then packed as spec 2 STI2 images.
-  With few colours and lots of transparency, the whole theme is 52 KB.
-- **His day** is one 32-frame animation in four groups of 8 frames (fishing, pacing,
-  waving, coconut). A `frame` binding on `time.minute` picks the group to play.
+  With few colours and lots of transparency, a theme is about 105 KB.
+- **His activities** live in one 104-frame animation: 13 activities of 8 frames each.
+  Three layers share it, one each for the morning, the daytime and the evening. A `show`
+  rule on `time.hour` picks the layer, and a `frame` binding on `time.minute` picks the
+  activity from that layer's schedule. Sharing one animation means more activities cost
+  no extra layers.
 - **The ship and the gull** have their `x` bound to `time.second`, and `show` rules on
   `time.minute` decide when they appear.
 - **Day and night** come from Open-Meteo's `is_day`. A second set of night layers shows
@@ -109,6 +156,11 @@ schedule change in `minute_stops`, or a rescue boat on a particular date (`time.
   right offline.
 - **The moon** uses the firmware's built-in `time.moon` (age of the moon in days), so it
   needs no network.
+- **The New Year fireworks** pick the month with a `show` rule, and their `x` and `y`
+  are bound to `time.day`, so they're parked off-screen on every other day. That saves
+  a show rule per date.
+- **The editions** are the same script with an overlay layer always on and a different
+  hat colour. Each has its own theme id, so they install side by side.
 
 ## Credits
 

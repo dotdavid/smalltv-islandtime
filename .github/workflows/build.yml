@@ -1,0 +1,95 @@
+name: Build themes
+
+# Every push and pull request: generate, validate and pack every theme, and keep the
+# .stheme files as a workflow artifact. A tag like v1.0.0: the same, then publish them
+# as a GitHub Release.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The packer, validator and preview renderer from smalltv-mod's theme skill, pinned to
+  # one commit and checked against its SHA-256, so an upstream change cannot alter a build.
+  STHEME_URL: https://raw.githubusercontent.com/giovi321/smalltv-mod/1f045779fc9ca3ba23e6134f8aeb014e4ccb8738/skills/smalltv-theme-clock/scripts/stheme.py
+  STHEME_SHA256: 1fb69bce474aa6953cb534b8ca93d3d14e989216d3cace0740ff397382bc7cd8
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: pip install "pillow==10.2.0"
+
+      - name: Fetch stheme.py
+        run: |
+          mkdir -p tools
+          curl -fsSL "$STHEME_URL" -o tools/stheme.py
+          echo "$STHEME_SHA256  tools/stheme.py" | sha256sum -c -
+
+      - name: Generate the theme sources
+        run: python make_theme.py --all
+
+      - name: Build and validate
+        run: |
+          mkdir -p dist
+          for d in sources/*/; do
+            id="$(basename "$d")"
+            python tools/stheme.py build "$d" "dist/$id.stheme"
+            python tools/stheme.py validate "dist/$id.stheme"
+          done
+          ls -l dist
+
+      - name: Check the tag matches the theme version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version="$(python -c 'import json; print(json.load(open("sources/island-time/theme.json"))["theme"]["version"])')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the theme version $version (VERSION in make_theme.py)"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: island-time-themes
+          path: dist/*.stheme
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: island-time-themes
+          path: dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.stheme \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Island Time $GITHUB_REF_NAME" \
+            --notes "Install a \`.stheme\` file from **Display → Theme clocks → Install .stheme** on a SmallTV running smalltv-mod 3.18.0 or later, then allow the location for the theme so the weather works. See the [README](https://github.com/$GITHUB_REPOSITORY#install).
+
+          | File | Theme |
+          |---|---|
+          | \`island-time.stheme\` | Island Time, the everyday theme |
+          | \`island-time-christmas.stheme\` | Island Time: Christmas |
+          | \`island-time-halloween.stheme\` | Island Time: Halloween |
+          | \`island-time-valentine.stheme\` | Island Time: Valentine |"

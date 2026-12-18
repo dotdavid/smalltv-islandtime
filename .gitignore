@@ -1,3 +1,8 @@
 __pycache__/
 *.pyc
 out/
+# build output: made by make_theme.py and stheme.py, published as release assets
+sources/
+dist/
+tools/
+*.stheme
