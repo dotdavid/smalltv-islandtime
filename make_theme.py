@@ -6,7 +6,8 @@ An original castaway on a tiny island. Art is drawn at half resolution
 
     python3 make_theme.py                      # sources/island-time/
     python3 make_theme.py --edition christmas  # sources/island-time-christmas/
-    python3 make_theme.py --all                # the base theme and every edition
+    python3 make_theme.py --units f --clock 24 # sources/island-time-f-24h/
+    python3 make_theme.py --all                # every edition in every variant
 """
 import json
 import math
@@ -1084,6 +1085,142 @@ def frames_fireworks():
     return out
 
 
+SHAMROCK = """
+..XXX..
+..XXX..
+XX.X.XX
+XXXXXXX
+XX.X.XX
+...X...
+....X..
+"""
+
+
+def sprite(d, txt, x, y, colors):
+    """Draw a small grid sprite; colors maps each character to a colour."""
+    for j, row in enumerate(grid(txt)):
+        for i, ch in enumerate(row):
+            if ch in colors:
+                d.point((x + i, y + j), fill=colors[ch])
+
+
+def frames_stpatricks():
+    """A rainbow ending in a pot of gold on the island, and shamrocks drifting by."""
+    out = []
+    bands = [(230, 60, 60), (245, 150, 50), (250, 220, 70), (70, 190, 90), (70, 130, 230), (150, 90, 200)]
+    leaves = [((8, 44), (60, 180, 80)), ((52, 52), (40, 150, 60)), ((92, 42), (80, 200, 100))]
+    for f in range(6):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        # rainbow from the pot, arcing out over the sea
+        for k, col in enumerate(bands):
+            r = 17 - k
+            d.arc([97 - r, 83 - r, 97 + r, 83 + r], 180, 360, fill=col)
+        # pot of gold
+        d.rectangle([77, 83, 83, 87], fill=(34, 34, 40))
+        d.line([(76, 83), (84, 83)], fill=(60, 60, 70))
+        d.ellipse([77, 80, 83, 84], fill=(240, 196, 50))
+        d.point((79 + f % 3, 81), fill=(255, 250, 200))           # glint
+        # shamrocks drifting right and bobbing
+        for k, ((x0, y0), col) in enumerate(leaves):
+            x = (x0 + f * 4 + k * 5) % 128 - 8
+            y = y0 + (1 if (f + k) % 3 == 0 else 0)
+            sprite(d, SHAMROCK, x, y, {"X": col})
+        out.append(img)
+    return out
+
+
+EGG = """
+.A.
+AAA
+BBB
+AAA
+.A.
+"""
+
+CHICK = """
+.YY..
+YYEYO
+YYYY.
+.YY..
+.O.O.
+"""
+
+
+def frames_easter():
+    """Painted eggs hidden round the island and a chick hopping about."""
+    out = []
+    eggs = [((35, 82), (240, 140, 180), (255, 240, 120)), ((44, 87), (140, 200, 250), (255, 255, 255)),
+            ((70, 86), (180, 140, 240), (255, 200, 90)), ((81, 82), (150, 220, 140), (240, 110, 150))]
+    hop = [0, 1, 2, 1, 0, 0]
+    for f in range(6):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        for (x, y), a, b in eggs:
+            sprite(d, EGG, x, y, {"A": a, "B": b})
+        x = 74 + [0, 1, 2, 3, 3, 3][f]
+        sprite(d, CHICK, x, 82 - hop[f], {"Y": (255, 222, 60), "E": (30, 20, 12), "O": (245, 140, 40)})
+        out.append(img)
+    return out
+
+
+LANTERN = """
+.GGG.
+RRRRR
+RRrRR
+RRrRR
+RRRRR
+.GGG.
+..G..
+..g..
+"""
+
+
+def frames_lunar():
+    """Red lanterns swaying from the palm and a string of firecrackers popping on the sand."""
+    out = []
+    cx, cy = CROWN
+    hooks = [(cx - 12, cy + 3), (cx + 12, cy + 3)]     # under the left and right fronds
+    sway = [0, 1, 0, -1]
+    for f in range(4):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        for k, (hx, hy) in enumerate(hooks):
+            s = sway[(f + k) % 4]
+            d.line([(hx, hy), (hx + s, hy + 2)], fill=(200, 160, 60))
+            sprite(d, LANTERN, hx + s - 2, hy + 3, {"R": (220, 36, 36), "r": (255, 120, 70),
+                                                     "G": (240, 190, 60), "g": (200, 40, 40)})
+        # firecrackers left of the trunk (clear of his campfire), a different one popping each frame
+        for i in range(5):
+            x, y = 38 + i * 2, 89 - (i % 2)
+            d.line([(x, y), (x, y + 1)], fill=(210, 30, 30))
+            if i == (f * 2) % 5:
+                d.point([(x, y - 2), (x - 1, y - 1), (x + 1, y - 1)], fill=(255, 230, 90))
+                d.point((x, y - 3), fill=(255, 255, 255))
+        out.append(img)
+    return out
+
+
+def frames_july4():
+    """A flag on the island, waving."""
+    out = []
+    red, white, blue = (210, 40, 50), (245, 245, 245), (40, 60, 150)
+    for f in range(4):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        d.line([(82, 70), (82, 87)], fill=(120, 90, 60))      # pole
+        d.point((82, 69), fill=(240, 200, 70))
+        for i in range(10):
+            dy = round(math.sin((i - f * 2) * 0.8) * 0.9) if i else 0
+            for j in range(6):
+                col = blue if (i < 4 and j < 3) else (red if j % 2 == 0 else white)
+                if i < 4 and j < 3 and (i + j) % 2 == 1:
+                    col = white                                  # stars
+                d.point((83 + i, 70 + j + dy), fill=col)
+        out.append(img)
+    return out
+
+
 def shark_fin():
     img = Image.new("RGBA", (10, 7))
     d = ImageDraw.Draw(img)
@@ -1104,11 +1241,39 @@ EDITIONS = {
     "christmas": ("island-time-christmas", "Island Time: Christmas", (210, 40, 40), (245, 245, 245)),
     "halloween": ("island-time-halloween", "Island Time: Halloween", (96, 48, 140), (245, 150, 40)),
     "valentine": ("island-time-valentine", "Island Time: Valentine", (240, 120, 170), (200, 40, 90)),
+    "stpatricks": ("island-time-stpatricks", "Island Time: St Patrick's", (46, 150, 70), (240, 196, 50)),
+    "easter": ("island-time-easter", "Island Time: Easter", (190, 160, 235), (255, 214, 90)),
+    "lunar": ("island-time-lunar", "Island Time: Lunar New Year", (200, 30, 36), (240, 190, 60)),
+    "july4": ("island-time-july4", "Island Time: Fourth of July", (40, 60, 150), (210, 40, 50)),
 }
+# Each edition's always-on overlay animation: (frames function, fps)
+EDITION_ART = {
+    "christmas": (frames_christmas, 1),
+    "halloween": (frames_halloween, 4),
+    "valentine": (frames_valentine, 3),
+    "stpatricks": (frames_stpatricks, 3),
+    "easter": (frames_easter, 3),
+    "lunar": (frames_lunar, 2),
+    "july4": (frames_july4, 3),
+}
+# Variants of every edition. The theme format cannot read the TV's own unit or 12/24-hour
+# setting, so each combination is its own package. Variants keep the edition's theme id, so
+# installing one replaces another instead of piling up against the 16-package limit.
+UNITS = ("c", "f")
+CLOCKS = (12, 24)
+
+
+def variant_name(theme_id, units, clock):
+    """Folder (and .stheme file) name of one variant: island-time[-f][-24h]."""
+    return theme_id + ("-f" if units == "f" else "") + ("-24h" if clock == 24 else "")
 VERSION = "1.0.0"
 
 # Activity groups in the "castaway" animation (8 frames each).
 FISH, WALK, WAVE, BONK, STRETCH, BREAKFAST, TALLY, RAFT, CASTLE, JUGGLE, CAMPFIRE, ROAST, STARS = range(13)
+ACTIVITIES = {FISH: frames_fishing, WALK: frames_walk, WAVE: frames_wave, BONK: frames_coconut,
+              STRETCH: frames_stretch, BREAKFAST: frames_breakfast, TALLY: frames_tally, RAFT: frames_raft,
+              CASTLE: frames_sandcastle, JUGGLE: frames_juggle, CAMPFIRE: frames_campfire,
+              ROAST: frames_roast, STARS: frames_stargaze}
 
 
 def schedule(*pairs):
@@ -1125,9 +1290,14 @@ EVENING = schedule((0, CAMPFIRE), (10, ROAST), (20, CAMPFIRE), (28, WALK), (30, 
                    (42, CAMPFIRE), (50, ROAST), (56, STARS))
 
 
-def build(edition=None):
+def build(edition=None, units="c", clock=12, dest=None):
+    """Write one variant's theme.json and pictures to dest/<variant name>/ (default sources/)
+    and return that folder."""
     theme_id, theme_name, hat, band = EDITIONS[edition]
-    out = ROOT / "sources" / theme_id
+    tags = (["F"] if units == "f" else []) + (["24h"] if clock == 24 else [])
+    if tags:
+        theme_name += " (" + ", ".join(tags) + ")"
+    out = Path(dest or ROOT / "sources") / variant_name(theme_id, units, clock)
     if out.exists():
         shutil.rmtree(out)
     (out / "images").mkdir(parents=True)
@@ -1153,10 +1323,7 @@ def build(edition=None):
         f0 = up(frames[0]) if double else frames[0]
         return f0.size, len(frames)
 
-    acts = (frames_fishing() + frames_walk() + frames_wave() + frames_coconut()
-            + frames_stretch() + frames_breakfast() + frames_tally() + frames_raft()
-            + frames_sandcastle() + frames_juggle() + frames_campfire() + frames_roast()
-            + frames_stargaze())
+    acts = [fr for g in range(len(ACTIVITIES)) for fr in ACTIVITIES[g]()]
     (cw, ch), n_acts = anim("castaway", acts)
     anim("sleep", frames_sleep())
     (gw, gh), _ = anim("gull", gull_frames())
@@ -1166,8 +1333,8 @@ def build(edition=None):
     (mw, mh), _ = anim("moon", moon_frames(), double=False)
     anim("fireworks", frames_fireworks())
     if edition:
-        anim(edition, {"christmas": frames_christmas, "halloween": frames_halloween,
-                       "valentine": frames_valentine}[edition]())
+        art_fn, art_fps = EDITION_ART[edition]
+        _, n_art = anim(edition, art_fn())
 
     NIGHT_H = [[0, 6], [22, 23]]          # he sleeps 22:00-06:59
     DARK_FALLBACK = [[0, 6], [19, 23]]    # sky when there is no weather data
@@ -1268,12 +1435,12 @@ def build(edition=None):
         {"id": "island-night-fb", "type": "image", "x": 0, "y": 0, "source": "images/island-night.png",
          "show": [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]},
     ]
-    if edition == "christmas":
-        layers.append(overlay("christmas", "christmas", 2, 1))
-    elif edition == "halloween":
-        layers.append(overlay("halloween", "halloween", 6, 4))
-    elif edition == "valentine":
-        layers.append(overlay("valentine", "valentine", 6, 3))
+    if edition:
+        layers.append(overlay(edition, edition, n_art, art_fps))
+    if edition == "july4":                # fireworks after dark, before he goes to bed
+        layers.append({"id": "july4-fireworks", "type": "animation", "x": 0, "y": 0, "width": 240,
+                       "height": 240, "source": "animations/fireworks", "frames": 8, "fps": 5,
+                       "loop": True, "show": [{"source": "time.hour", "in": [[20, 23]]}]})
     layers += [
         # Friday the 13th: a shark fin circles past
         {"id": "shark", "type": "image", "x": 250, "y": 206, "source": "images/shark.png",
@@ -1297,13 +1464,17 @@ def build(edition=None):
     if edition == "christmas":
         layers.append({"id": "xmas-snow", "type": "animation", "x": 0, "y": 80, "width": rw, "height": rh,
                        "source": "animations/snow", "frames": 4, "fps": 3, "loop": True})
-    layers += text("time", 10, 8, "{hh}:{MM}", 40, "#fffbe8")
-    layers += text("ampm", 164, 32, "{AMPM}", 16, "#ffe08a")
+    if clock == 24:
+        layers += text("time", 10, 8, "{HH}:{MM}", 40, "#fffbe8")
+    else:
+        layers += text("time", 10, 8, "{hh}:{MM}", 40, "#fffbe8")
+        layers += text("ampm", 164, 32, "{AMPM}", 16, "#ffe08a")
     layers += text("date", 12, 56, "{WD} {DD} {MON}", 16, "#fff1c9")
-    layers += text("temp", 230, 56, "{wx.temp}C", 16, "#ffffff", anchor="top-right", bind={
+    # cold blue below 3 C / 37 F, warm yellow from 22 C / 72 F, hot orange from 28 C / 82 F
+    temp_stops = [-50, 3, 22, 28] if units == "c" else [-58, 37, 72, 82]
+    layers += text("temp", 230, 56, "{wx.temp}" + units.upper(), 16, "#ffffff", anchor="top-right", bind={
         "color": {"source": "wx.temp", "stops": [
-            {"at": -50, "value": "#9fd8ff"}, {"at": 3, "value": "#ffffff"},
-            {"at": 22, "value": "#ffd36b"}, {"at": 28, "value": "#ff8a65"}]}})
+            {"at": at, "value": v} for at, v in zip(temp_stops, ["#9fd8ff", "#ffffff", "#ffd36b", "#ff8a65"])]}})
 
     theme = {
         "spec": 2,
@@ -1312,7 +1483,8 @@ def build(edition=None):
         "data": [{
             "id": "wx", "interval": 900, "insecureTls": True, "location": True,
             "url": "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-                   "&current=temperature_2m,weather_code,is_day",
+                   "&current=temperature_2m,weather_code,is_day"
+                   + ("&temperature_unit=fahrenheit" if units == "f" else ""),
             "fields": [{"id": "temp", "path": "current.temperature_2m", "decimals": 0},
                        {"id": "code", "path": "current.weather_code"},
                        {"id": "day", "path": "current.is_day"}]}],
@@ -1325,14 +1497,22 @@ def build(edition=None):
     body = ",\n".join(f'  "{k}": {one(v)}' for k, v in theme.items() if k != "layers")
     lays = ",\n".join("    " + one(l) for l in theme["layers"])
     (out / "theme.json").write_text("{\n" + body + ',\n  "layers": [\n' + lays + "\n  ]\n}\n")
-    print(f"wrote {out.relative_to(ROOT)} ({len(layers)} layers, {n_acts} activity frames)")
+    print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out} ({len(layers)} layers, {n_acts} activity frames)")
+    return out
 
 
 if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--edition", choices=[e for e in EDITIONS if e], help="build one holiday edition")
-    ap.add_argument("--all", action="store_true", help="build the base theme and every edition")
+    ap.add_argument("--units", choices=UNITS, default="c", help="temperature in Celsius or Fahrenheit")
+    ap.add_argument("--clock", type=int, choices=CLOCKS, default=12, help="12- or 24-hour clock")
+    ap.add_argument("--all", action="store_true", help="build every edition in every variant")
     args = ap.parse_args()
-    for ed in (list(EDITIONS) if args.all else [args.edition]):
-        build(ed)
+    if args.all:
+        for ed in EDITIONS:
+            for u in UNITS:
+                for c in CLOCKS:
+                    build(ed, u, c)
+    else:
+        build(args.edition, args.units, args.clock)

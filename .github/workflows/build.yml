@@ -1,8 +1,9 @@
 name: Build themes
 
-# Every push and pull request: generate, validate and pack every theme, and keep the
-# .stheme files as a workflow artifact. A tag like v1.0.0: the same, then publish them
-# as a GitHub Release.
+# Every push and pull request: run the unit tests, then generate, validate and pack every
+# theme, and keep the .stheme files as a workflow artifact. A tag like v1.0.0: the same,
+# then publish them as a GitHub Release. Make "test" and "build" required status checks on
+# main so a pull request cannot merge until both pass.
 
 on:
   push:
@@ -21,12 +22,28 @@ env:
   STHEME_SHA256: 1fb69bce474aa6953cb534b8ca93d3d14e989216d3cace0740ff397382bc7cd8
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: pip install "pillow==10.2.0"
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -61,10 +78,11 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: island-time-themes
           path: dist/*.stheme
+          if-no-files-found: error
 
   release:
     needs: build
@@ -73,7 +91,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: island-time-themes
           path: dist
@@ -87,9 +105,15 @@ jobs:
             --title "Island Time $GITHUB_REF_NAME" \
             --notes "Install a \`.stheme\` file from **Display → Theme clocks → Install .stheme** on a SmallTV running smalltv-mod 3.18.0 or later, then allow the location for the theme so the weather works. See the [README](https://github.com/$GITHUB_REPOSITORY#install).
 
-          | File | Theme |
+          Every theme comes in four variants. \`island-time.stheme\` is °C with a 12-hour clock; add \`-f\` for °F and \`-24h\` for a 24-hour clock, e.g. \`island-time-f-24h.stheme\`. Variants of one theme replace each other when installed.
+
+          | Theme | °C, 12-hour file |
           |---|---|
-          | \`island-time.stheme\` | Island Time, the everyday theme |
-          | \`island-time-christmas.stheme\` | Island Time: Christmas |
-          | \`island-time-halloween.stheme\` | Island Time: Halloween |
-          | \`island-time-valentine.stheme\` | Island Time: Valentine |"
+          | Island Time, the everyday theme | \`island-time.stheme\` |
+          | Island Time: Christmas | \`island-time-christmas.stheme\` |
+          | Island Time: Halloween | \`island-time-halloween.stheme\` |
+          | Island Time: Valentine | \`island-time-valentine.stheme\` |
+          | Island Time: St Patrick's | \`island-time-stpatricks.stheme\` |
+          | Island Time: Easter | \`island-time-easter.stheme\` |
+          | Island Time: Lunar New Year | \`island-time-lunar.stheme\` |
+          | Island Time: Fourth of July | \`island-time-july4.stheme\` |"

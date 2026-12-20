@@ -54,16 +54,37 @@ everyday theme, and pick one under **Display → Theme clocks** when you're in t
 <td width="33%" valign="top"><img src="preview-valentine.gif" alt="Valentine's edition" width="100%"/><br/>
 <a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-valentine.stheme"><b>Valentine's</b></a><br/><sub>A heart drawn in the sand, hearts floating up, and a pink hat</sub></td>
 </tr>
+<tr>
+<td valign="top"><img src="preview-stpatricks.gif" alt="St Patrick's edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-stpatricks.stheme"><b>St Patrick's</b></a><br/><sub>A rainbow ending in a pot of gold, shamrocks drifting by, and a green hat</sub></td>
+<td valign="top"><img src="preview-easter.gif" alt="Easter edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-easter.stheme"><b>Easter</b></a><br/><sub>Painted eggs hidden round the island, a chick hopping about, and a lilac hat</sub></td>
+<td valign="top"><img src="preview-lunar.gif" alt="Lunar New Year edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-lunar.stheme"><b>Lunar New Year</b></a><br/><sub>Red lanterns swaying from the palm, firecrackers popping, and a red hat</sub></td>
+</tr>
+<tr>
+<td valign="top"><img src="preview-july4.gif" alt="Fourth of July edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-july4.stheme"><b>Fourth of July</b></a><br/><sub>A flag waving on the island, fireworks after 8 PM, and a blue hat</sub></td>
+<td></td>
+<td></td>
+</tr>
 </table>
 
-Download them from the [latest release](https://github.com/dotdavid/smalltv-islandtime/releases/latest):
+## °F and 24-hour variants
 
-| File | Theme | Size |
+Every theme comes in four variants, since a theme can't read the TV's own settings.
+The links above are °C with a 12-hour clock. Add `-f` to the file name for °F, `-24h` for a
+24-hour clock, or both:
+
+| | 12-hour | 24-hour |
 |---|---|---|
-| [`island-time.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time.stheme) | Island Time, the everyday theme | 105 KB |
-| [`island-time-christmas.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-christmas.stheme) | Island Time: Christmas | 109 KB |
-| [`island-time-halloween.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-halloween.stheme) | Island Time: Halloween | 113 KB |
-| [`island-time-valentine.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-valentine.stheme) | Island Time: Valentine | 113 KB |
+| **°C** | [`island-time.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time.stheme) | [`island-time-24h.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-24h.stheme) |
+| **°F** | [`island-time-f.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-f.stheme) | [`island-time-f-24h.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-f-24h.stheme) |
+
+So `island-time-easter-f-24h.stheme` is the Easter edition in °F with a 24-hour clock.
+The variants of one theme share its theme id, so installing one replaces another rather
+than taking up another of the TV's 16 slots. Each file is 105–115 KB. They're all in the
+[latest release](https://github.com/dotdavid/smalltv-islandtime/releases/latest).
 
 <details>
 <summary>And a couple of surprises on certain dates (spoilers)</summary>
@@ -117,14 +138,22 @@ GitHub Actions builds and validates them on every push, and publishes them when 
 version tag (`v1.0.0`) is pushed. To build locally:
 
 ```sh
-python3 make_theme.py --all            # writes sources/<theme id>/ (theme.json + PNGs) for every theme
+python3 make_theme.py --all            # writes sources/<variant>/ (theme.json + PNGs) for every theme and variant
 for d in sources/*/; do python3 stheme.py build "$d" "$(basename "$d").stheme"; done
 python3 stheme.py preview island-time.stheme preview --time 2026-09-23T11:30:20 --seconds 6 \
   --data wx.temp=19 --data wx.code=1 --data wx.day=1
 ```
 
-`python3 make_theme.py` on its own builds only the everyday theme, and
-`--edition christmas` (or `halloween`, `valentine`) builds one edition.
+`python3 make_theme.py` on its own builds only the everyday theme (°C, 12-hour).
+`--edition christmas` (or `halloween`, `valentine`, `stpatricks`, `easter`, `lunar`, `july4`)
+picks an edition, and `--units f` and `--clock 24` pick a variant.
+
+The unit tests build every variant into a temporary folder and check each one against the
+firmware's limits and against the variant it should be. Pull requests must pass them:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
 
 `stheme.py` is the packer, validator and preview renderer from
 smalltv-mod's
@@ -136,9 +165,10 @@ Easy things to change:
 
 - **His schedule:** `MORNING`, `DAYTIME` and `EVENING` near the bottom of the script
   list which activity starts at which minute
-- **New activities:** add a `frames_*()` function that draws 8 frames, append it to
-  `acts`, and give it a number in the activity list
-- **A new edition:** an entry in `EDITIONS` (theme id, name, hat colours), plus an overlay
+- **New activities:** add a `frames_*()` function that draws 8 frames, give it a number in
+  the activity list, and add it to `ACTIVITIES`
+- **A new edition:** an entry in `EDITIONS` (theme id, name, hat colours), and an overlay
+  animation function in `EDITION_ART`
 
 ## How it's built
 
@@ -161,6 +191,9 @@ Easy things to change:
   a show rule per date.
 - **The editions** are the same script with an overlay layer always on and a different
   hat colour. Each has its own theme id, so they install side by side.
+- **The variants** change the clock text (`{hh}` and `{AMPM}`, or `{HH}`), and for °F add
+  `temperature_unit=fahrenheit` to the Open-Meteo request and move the temperature colours
+  to °F.
 
 ## Credits
 
