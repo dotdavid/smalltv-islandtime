@@ -32,8 +32,14 @@ Half past every hour a ship sails along the horizon. He jumps and waves. It does
 <b>Night</b> (10 PM–7 AM)<br/><sub>Asleep under his hat. The moon shows its real phase.</sub></td>
 <td valign="top"><img src="preview-rain.gif" alt="Rain" width="100%"/><br/>
 <b>Live weather</b><br/><sub>Grey skies and a cloud bank when it's overcast, with rain or snow falling from it. A white cloud drifts by on a partly cloudy day.</sub></td>
+<td valign="top"><img src="preview-wind.gif" alt="Wind" width="100%"/><br/>
+<b>Windy days</b><br/><sub>Gusts whoosh across the sky and a leaf tumbles past when the wind is over 30 km/h.</sub></td>
+</tr>
+<tr>
 <td valign="top"><img src="preview-coconut.gif" alt="Coconut" width="100%"/><br/>
 <b>Every five minutes</b><br/><sub>A seagull flies over. And at :20 and :50, coconut o'clock.</sub></td>
+<td></td>
+<td></td>
 </tr>
 </table>
 
@@ -51,12 +57,12 @@ everyday theme, and pick one under **Display → Theme clocks** when you're in t
 <a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-christmas.stheme"><b>Christmas</b></a><br/><sub>A white Christmas whatever the forecast: falling snow, a snowy island and palm, fairy lights, a present, a snowman, and a Santa hat</sub></td>
 <td width="33%" valign="top"><img src="preview-halloween.gif" alt="Halloween edition" width="100%"/><br/>
 <a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-halloween.stheme"><b>Halloween</b></a><br/><sub>A flickering jack-o'-lantern, bats across the sky, and a witch's hat</sub></td>
-<td width="33%" valign="top"><img src="preview-valentine.gif" alt="Valentine's edition" width="100%"/><br/>
-<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-valentine.stheme"><b>Valentine's</b></a><br/><sub>A heart drawn in the sand, hearts floating up, and a pink hat</sub></td>
+<td width="33%" valign="top"><img src="preview-valentine.gif" alt="Valentine's Day edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-valentine.stheme"><b>Valentine's Day</b></a><br/><sub>A heart drawn in the sand, hearts floating up, and a pink hat</sub></td>
 </tr>
 <tr>
-<td valign="top"><img src="preview-stpatricks.gif" alt="St Patrick's edition" width="100%"/><br/>
-<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-stpatricks.stheme"><b>St Patrick's</b></a><br/><sub>A rainbow ending in a pot of gold, shamrocks drifting by, and a green hat</sub></td>
+<td valign="top"><img src="preview-stpatricks.gif" alt="St Patrick's Day edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-stpatricks.stheme"><b>St Patrick's Day</b></a><br/><sub>A rainbow ending in a pot of gold, shamrocks drifting by, and a green hat</sub></td>
 <td valign="top"><img src="preview-easter.gif" alt="Easter edition" width="100%"/><br/>
 <a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-easter.stheme"><b>Easter</b></a><br/><sub>Painted eggs hidden round the island, a chick hopping about, and a lilac hat</sub></td>
 <td valign="top"><img src="preview-lunar.gif" alt="Lunar New Year edition" width="100%"/><br/>
@@ -127,8 +133,8 @@ mode or theme first, then add `--replace`.
 ## Privacy
 
 Each theme sends the TV's location, rounded to 2 decimal places (about 1 km), to
-`api.open-meteo.com` every 15 minutes to fetch the temperature, the weather code and
-whether it is day. It sends nothing until you allow it per theme (step 5 above).
+`api.open-meteo.com` every 15 minutes to fetch the temperature, the weather code, the
+wind speed and whether it is day. It sends nothing until you allow it per theme (step 5 above).
 
 ## Rebuild or remix
 
@@ -189,6 +195,12 @@ Easy things to change:
 - **The New Year fireworks** pick the month with a `show` rule, and their `x` and `y`
   are bound to `time.day`, so they're parked off-screen on every other day. That saves
   a show rule per date.
+- **Animations stay small.** Each new frame makes the TV redraw the animation's whole
+  rectangle through every layer under it, and it visibly draws a big one line by line. So
+  rain, snow and wind only fill the sky band and fade out over the sea, the fireworks are
+  cropped to the sky they use, and each edition's decorations are a still image plus small
+  animations of just the parts that move. The tests keep every animation under a quarter
+  of the screen.
 - **The editions** are the same script with an overlay layer always on and a different
   hat colour. Each has its own theme id, so they install side by side.
 - **The variants** change the clock text (`{hh}` and `{AMPM}`, or `{HH}`), and for °F add

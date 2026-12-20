@@ -845,32 +845,110 @@ def cloud(dark=False):
     return img
 
 
+# Rain and snow fall only in the sky band, from under the date line to the horizon. Every
+# frame repaints the layer's whole rectangle through all the layers under it, and the TV
+# draws a full-width curtain down to the bottom of the screen visibly slowly.
+PRECIP_Y = 40                       # half-res top of the band (screen y 80)
+PRECIP_H = HORIZON + 6 - PRECIP_Y   # a little past the horizon (screen 60 px tall)
+PRECIP_FADE = 8                     # rows at the bottom over which flakes and drops fade out
+SNOW_FRAMES = 10                    # PRECIP_H / 10 = 3 half-res pixels a frame
+RAIN_FRAMES = 5                     # PRECIP_H / 5 = 6 half-res pixels a frame
+
+
+def fade_out(img):
+    """Fade the bottom PRECIP_FADE rows to transparent, so snow and rain melt into the sea
+    instead of stopping at the edge of their band."""
+    px = img.load()
+    for y in range(img.height - PRECIP_FADE, img.height):
+        k = (img.height - y) / (PRECIP_FADE + 1)
+        for x in range(img.width):
+            r, g, b, a = px[x, y]
+            if a:
+                px[x, y] = (r, g, b, round(a * k))
+    return img
+
+
 def rain_frames():
+    """Frames that loop seamlessly: each drop falls a fifth of the band per frame."""
     out = []
     rnd = random.Random(3)
-    drops = [(rnd.randrange(0, 120), rnd.randrange(0, 80)) for _ in range(46)]
-    for f in range(4):
-        img = Image.new("RGBA", (120, 80))
+    drops = [(rnd.randrange(0, 120), rnd.randrange(0, PRECIP_H)) for _ in range(27)]
+    for f in range(RAIN_FRAMES):
+        img = Image.new("RGBA", (120, PRECIP_H))
         d = ImageDraw.Draw(img)
         for (x, y) in drops:
-            yy = (y + f * 20) % 80
-            xx = (x - f * 5) % 120
+            yy = (y + f * PRECIP_H // RAIN_FRAMES) % PRECIP_H
+            xx = (x - f * 2) % 120
             d.line([(xx, yy), (xx - 1, yy + 3)], fill=(170, 200, 240))
-        out.append(img)
+        out.append(fade_out(img))
     return out
 
 
 def snow_frames():
+    """Frames that loop seamlessly, at the rain's frame rate. Flakes, big and small, fall
+    3 half-res pixels a frame and sway: single pixels taking bigger, fewer steps read as
+    twinkling stars, not snow."""
     out = []
     rnd = random.Random(5)
-    flakes = [(rnd.randrange(0, 120), rnd.randrange(0, 80)) for _ in range(40)]
-    for f in range(4):
-        img = Image.new("RGBA", (120, 80))
+    flakes = [(rnd.randrange(0, 120), rnd.randrange(0, PRECIP_H), rnd.random() < 0.4, rnd.random() * 2 * math.pi)
+              for _ in range(30)]
+    for f in range(SNOW_FRAMES):
+        img = Image.new("RGBA", (120, PRECIP_H))
         d = ImageDraw.Draw(img)
-        for k, (x, y) in enumerate(flakes):
-            yy = (y + f * 5) % 80
-            xx = (x + (1 if (f + k) % 4 < 2 else 0)) % 120
-            d.point((xx, yy), fill=(255, 255, 255))
+        for (x, y, big, phase) in flakes:
+            yy = (y + f * PRECIP_H // SNOW_FRAMES) % PRECIP_H
+            xx = (x + round(math.sin(phase + f * 2 * math.pi / SNOW_FRAMES))) % 120
+            if big:
+                d.rectangle([xx, yy, xx + 1, yy + 1], fill=(255, 255, 255))
+            else:
+                d.point((xx, yy), fill=(236, 242, 252))
+        out.append(fade_out(img))
+    return out
+
+
+WIND_Y, WIND_H = 42, 18             # half-res band of sky the gusts blow through (screen y 84-120)
+WIND_FRAMES = 6
+WIND_KMH = 30                       # a fresh breeze (Beaufort 5) or more
+
+
+def wind_frames():
+    """Cartoon gusts: streaks that whoosh in, stretch, curl and fade, taking turns, and a
+    leaf tumbling across. Each streak has a blue edge under it, so it shows on pale sky,
+    white cloud and grey alike. Loops seamlessly."""
+    out = []
+    gusts = [(6, 5, 0), (40, 12, 2), (76, 4, 4), (98, 13, 1)]   # (x, y, phase) in the band
+
+    def streak(d, x0, x1, y, curl, a):
+        d.line([(x0, y + 1), (x1, y + 1)], fill=(96, 140, 196, a))      # edge
+        d.line([(x0, y), (x1, y)], fill=(250, 252, 255, a))
+        if curl:                                                          # curls up and over
+            pts = [(x1 + 1, y - 1), (x1 + 2, y - 2), (x1 + 2, y - 3), (x1 + 1, y - 4), (x1, y - 3)]
+            d.point([(x + 1, y + 1) for (x, y) in pts], fill=(96, 140, 196, a))
+            d.point(pts, fill=(250, 252, 255, a))
+
+    for f in range(WIND_FRAMES):
+        img = Image.new("RGBA", (120, WIND_H))
+        d = ImageDraw.Draw(img)
+        for (x, y, phase) in gusts:
+            age = (f - phase) % WIND_FRAMES
+            if age == 0:
+                streak(d, x, x + 5, y, False, 200)
+            elif age == 1:
+                streak(d, x, x + 13, y, False, 255)
+            elif age == 2:
+                streak(d, x + 4, x + 16, y, True, 255)
+            elif age == 3:
+                streak(d, x + 11, x + 18, y, True, 150)
+        # a leaf blown across, turning over as it goes
+        lx = (f * 120 // WIND_FRAMES + 10) % 120
+        ly = 8 + [0, -2, -1, 1, 0, -1][f]
+        leaf, vein = (70, 165, 60, 255), (34, 100, 40, 255)
+        if f % 2:
+            d.point([(lx, ly), (lx + 1, ly), (lx + 2, ly), (lx + 1, ly + 1), (lx + 2, ly + 1), (lx + 3, ly + 1)], fill=leaf)
+            d.point([(lx + 1, ly), (lx + 2, ly + 1)], fill=vein)
+        else:
+            d.point([(lx + 1, ly - 1), (lx, ly), (lx + 1, ly), (lx + 2, ly), (lx + 1, ly + 1), (lx + 1, ly + 2)], fill=leaf)
+            d.point([(lx + 1, ly), (lx + 1, ly + 1)], fill=vein)
         out.append(img)
     return out
 
@@ -1235,6 +1313,47 @@ def scr(v):
     return v * S
 
 
+def split_overlay(frames, gap=4):
+    """Split full-scene overlay frames into what never changes and what does.
+
+    Each changed frame of an animation repaints its whole rectangle through every layer
+    under it, which the TV does visibly slowly for big rectangles. So the unchanging pixels
+    become one static image (drawn once), and the changing ones become small animations,
+    one per horizontal band of change (bands closer than `gap` rows merge).
+    Returns (still, still_box, [(frames, box), ...]); boxes are half-res (x0, y0, x1, y1),
+    still is None when nothing is static."""
+    w, h = frames[0].size
+    f0 = frames[0].tobytes()
+    changed = [False] * h
+    cols = [None] * h                       # per row: (min x, max x) of changed pixels
+    datas = [f.tobytes() for f in frames[1:]]
+    for y in range(h):
+        row = slice(y * w * 4, (y + 1) * w * 4)
+        xs = [x for x in range(w) if any(d[row][x * 4:x * 4 + 4] != f0[row][x * 4:x * 4 + 4] for d in datas)]
+        if xs:
+            changed[y], cols[y] = True, (min(xs), max(xs))
+    bands, start, last = [], None, None
+    for y in range(h):
+        if changed[y]:
+            if start is not None and y - last > gap:
+                bands.append((start, last))
+                start = None
+            if start is None:
+                start = y
+            last = y
+    if start is not None:
+        bands.append((start, last))
+    animated, still = [], frames[0].copy()
+    for (y0, y1) in bands:
+        x0 = min(cols[y][0] for y in range(y0, y1 + 1) if cols[y])
+        x1 = max(cols[y][1] for y in range(y0, y1 + 1) if cols[y])
+        box = (x0, y0, x1 + 1, y1 + 1)
+        animated.append(([f.crop(box) for f in frames], box))
+        still.paste((0, 0, 0, 0), box)      # the animation draws these pixels instead
+    still_box = still.getbbox()
+    return (still.crop(still_box) if still_box else None), still_box, animated
+
+
 EDITIONS = {
     # name: (theme id, theme name, hat colour, hat band)
     None: ("island-time", "Island Time", (232, 192, 96), (176, 128, 56)),
@@ -1266,7 +1385,7 @@ CLOCKS = (12, 24)
 def variant_name(theme_id, units, clock):
     """Folder (and .stheme file) name of one variant: island-time[-f][-24h]."""
     return theme_id + ("-f" if units == "f" else "") + ("-24h" if clock == 24 else "")
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 # Activity groups in the "castaway" animation (8 frames each).
 FISH, WALK, WAVE, BONK, STRETCH, BREAKFAST, TALLY, RAFT, CASTLE, JUGGLE, CAMPFIRE, ROAST, STARS = range(13)
@@ -1328,13 +1447,33 @@ def build(edition=None, units="c", clock=12, dest=None):
     anim("sleep", frames_sleep())
     (gw, gh), _ = anim("gull", gull_frames())
     (rw, rh), _ = anim("rain", rain_frames())
+    (ww, wh), _ = anim("wind", wind_frames())
     anim("snow", snow_frames())
     (fw, fh), _ = anim("foam", foam_frames())
     (mw, mh), _ = anim("moon", moon_frames(), double=False)
-    anim("fireworks", frames_fireworks())
+    # Fireworks cropped to the sky the bursts use: a full-screen animation repaints the whole
+    # screen every frame, which the TV draws visibly slowly.
+    fw_frames = frames_fireworks()
+    fw_box = fw_frames[0].getbbox()
+    for fr in fw_frames[1:]:
+        b = fr.getbbox()
+        fw_box = (min(fw_box[0], b[0]), min(fw_box[1], b[1]), max(fw_box[2], b[2]), max(fw_box[3], b[3]))
+    (fww, fwh), _ = anim("fireworks", [fr.crop(fw_box) for fr in fw_frames])
+    fwx, fwy = scr(fw_box[0]), scr(fw_box[1])
+    art_layers = []
     if edition:
         art_fn, art_fps = EDITION_ART[edition]
-        _, n_art = anim(edition, art_fn())
+        still, still_box, animated = split_overlay(art_fn())
+        if still is not None:
+            save(still, out / f"images/{edition}.png")
+            art_layers.append({"id": edition + "-still", "type": "image", "x": scr(still_box[0]),
+                               "y": scr(still_box[1]), "source": f"images/{edition}.png"})
+        for k, (frames, box) in enumerate(animated):
+            name = edition if k == 0 else f"{edition}-{k + 1}"
+            (aw, ah), n = anim(name, frames)
+            art_layers.append({"id": name, "type": "animation", "x": scr(box[0]), "y": scr(box[1]),
+                               "width": aw, "height": ah, "source": "animations/" + name,
+                               "frames": n, "fps": art_fps, "loop": True})
 
     NIGHT_H = [[0, 6], [22, 23]]          # he sleeps 22:00-06:59
     DARK_FALLBACK = [[0, 6], [19, 23]]    # sky when there is no weather data
@@ -1358,14 +1497,10 @@ def build(edition=None, units="c", clock=12, dest=None):
         return {"source": "time.month", "in": [[m, m]]}
 
     def fireworks(id_, m, day, hours):
-        return {"id": id_, "type": "animation", "x": -240, "y": 0, "width": 240, "height": 240,
+        return {"id": id_, "type": "animation", "x": -240, "y": fwy, "width": fww, "height": fwh,
                 "source": "animations/fireworks", "frames": 8, "fps": 5, "loop": True,
-                "bind": on_days(0, 0, day, day),
+                "bind": on_days(fwx, fwy, day, day),
                 "show": [month(m), {"source": "time.hour", "in": hours}]}
-
-    def overlay(id_, src, frames, fps, y=0, h=240):
-        return {"id": id_, "type": "animation", "x": 0, "y": y, "width": 240, "height": h,
-                "source": "animations/" + src, "frames": frames, "fps": fps, "loop": True}
 
     def castaway(id_, hours, stops, missing=False):
         rule = {"source": "time.hour", "in": hours}
@@ -1394,15 +1529,18 @@ def build(edition=None, units="c", clock=12, dest=None):
                 "source": "animations/moon", "frames": 8, "fps": 1, "loop": True,
                 "bind": {"frame": {"source": "time.moon", "stops": moon_stops}}, "show": show}
 
-    layers = [
-        {"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/day.png"},
-        {"id": "sun", "type": "image", "x": 196, "y": 10, "source": "images/sun.png",
-         "show": [{"source": "wx.code", "in": clear_codes, "missing": True}]},
-        {"id": "sky-overcast", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png",
-         "show": [{"source": "wx.code", "in": overcast_codes}]},
-    ]
-    if edition == "christmas":            # a white Christmas whatever the forecast says
-        layers.append({"id": "xmas-sky", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png"})
+    if edition == "christmas":
+        # A white Christmas whatever the forecast says: the grey sky alone, not drawn over the
+        # blue one, since every repaint reads every full-screen layer under it.
+        layers = [{"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png"}]
+    else:
+        layers = [
+            {"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/day.png"},
+            {"id": "sun", "type": "image", "x": 196, "y": 10, "source": "images/sun.png",
+             "show": [{"source": "wx.code", "in": clear_codes, "missing": True}]},
+            {"id": "sky-overcast", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png",
+             "show": [{"source": "wx.code", "in": overcast_codes}]},
+        ]
     layers += [
         # Night sky: from the weather feed's is_day, or by the clock when there is no data.
         {"id": "sky-night", "type": "image", "x": 0, "y": 0, "source": "images/night.png",
@@ -1435,11 +1573,10 @@ def build(edition=None, units="c", clock=12, dest=None):
         {"id": "island-night-fb", "type": "image", "x": 0, "y": 0, "source": "images/island-night.png",
          "show": [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]},
     ]
-    if edition:
-        layers.append(overlay(edition, edition, n_art, art_fps))
+    layers += art_layers
     if edition == "july4":                # fireworks after dark, before he goes to bed
-        layers.append({"id": "july4-fireworks", "type": "animation", "x": 0, "y": 0, "width": 240,
-                       "height": 240, "source": "animations/fireworks", "frames": 8, "fps": 5,
+        layers.append({"id": "july4-fireworks", "type": "animation", "x": fwx, "y": fwy, "width": fww,
+                       "height": fwh, "source": "animations/fireworks", "frames": 8, "fps": 5,
                        "loop": True, "show": [{"source": "time.hour", "in": [[20, 23]]}]})
     layers += [
         # Friday the 13th: a shark fin circles past
@@ -1454,16 +1591,19 @@ def build(edition=None, units="c", clock=12, dest=None):
         {"id": "sleeper", "type": "animation", "x": scr(BOX[0]), "y": scr(BOX[1]), "width": cw,
          "height": ch, "source": "animations/sleep", "frames": 4, "fps": 1, "loop": True,
          "show": [{"source": "time.hour", "in": NIGHT_H}]},
-        {"id": "rain", "type": "animation", "x": 0, "y": 80, "width": rw, "height": rh,
-         "source": "animations/rain", "frames": 4, "fps": 8, "loop": True,
+        {"id": "rain", "type": "animation", "x": 0, "y": scr(PRECIP_Y), "width": rw, "height": rh,
+         "source": "animations/rain", "frames": RAIN_FRAMES, "fps": 6, "loop": True,
          "show": [{"source": "wx.code", "in": rain_codes}]},
-        {"id": "snow", "type": "animation", "x": 0, "y": 80, "width": rw, "height": rh,
-         "source": "animations/snow", "frames": 4, "fps": 3, "loop": True,
-         "show": [{"source": "wx.code", "in": snow_codes}]},
     ]
-    if edition == "christmas":
-        layers.append({"id": "xmas-snow", "type": "animation", "x": 0, "y": 80, "width": rw, "height": rh,
-                       "source": "animations/snow", "frames": 4, "fps": 3, "loop": True})
+    snow = {"id": "snow", "type": "animation", "x": 0, "y": scr(PRECIP_Y), "width": rw, "height": rh,
+            "source": "animations/snow", "frames": SNOW_FRAMES, "fps": 6, "loop": True}
+    if edition != "christmas":            # Christmas snows all the time, so not twice when it snows
+        snow["show"] = [{"source": "wx.code", "in": snow_codes}]
+    layers.append(snow)
+    # Windy: gusts across the sky band. Open-Meteo gives km/h in every variant (never shown).
+    layers.append({"id": "wind", "type": "animation", "x": 0, "y": scr(WIND_Y), "width": ww, "height": wh,
+                   "source": "animations/wind", "frames": WIND_FRAMES, "fps": 4, "loop": True,
+                   "show": [{"source": "wx.wind", "in": [[WIND_KMH, 999]]}]})
     if clock == 24:
         layers += text("time", 10, 8, "{HH}:{MM}", 40, "#fffbe8")
     else:
@@ -1483,9 +1623,10 @@ def build(edition=None, units="c", clock=12, dest=None):
         "data": [{
             "id": "wx", "interval": 900, "insecureTls": True, "location": True,
             "url": "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-                   "&current=temperature_2m,weather_code,is_day"
+                   "&current=temperature_2m,weather_code,is_day,wind_speed_10m"
                    + ("&temperature_unit=fahrenheit" if units == "f" else ""),
             "fields": [{"id": "temp", "path": "current.temperature_2m", "decimals": 0},
+                       {"id": "wind", "path": "current.wind_speed_10m", "decimals": 0},
                        {"id": "code", "path": "current.weather_code"},
                        {"id": "day", "path": "current.is_day"}]}],
         "layers": layers,
