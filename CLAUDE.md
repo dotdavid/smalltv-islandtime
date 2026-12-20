@@ -1,0 +1,96 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+"Island Time": a pixel-art castaway theme clock for the GeekMagic SmallTV running
+[smalltv-mod](https://github.com/giovi321/smalltv-mod) (3.18.0+), plus holiday editions
+(christmas, halloween, valentine, stpatricks, easter, lunar, july4), each in four variants
+(°C/°F × 12/24-hour). The whole project is one script, `make_theme.py` (Python 3 + Pillow),
+which draws every image and writes `theme.json` (theme format spec 2). Unit tests are in
+`tests/`; `stheme.py validate` is the authority on the format itself.
+
+## Commands
+
+`stheme.py` (packer, validator, preview renderer) is **not** in the repo. It comes from
+smalltv-mod's [`smalltv-theme-clock` skill](https://github.com/giovi321/smalltv-mod/tree/main/skills/smalltv-theme-clock)
+(`scripts/stheme.py`), whose `references/` and the
+[theme format docs](https://giovi321.github.io/smalltv-mod/features/themes/) are the spec
+for `theme.json`. CI downloads it to `tools/stheme.py` (gitignored), pinned by commit and SHA-256 in
+`.github/workflows/build.yml`; fetch the same pinned copy locally with the `STHEME_URL` and
+`STHEME_SHA256` from that file.
+
+```sh
+python3 make_theme.py                      # everyday theme, °C 12h -> sources/island-time/
+python3 make_theme.py --edition christmas  # one edition -> sources/island-time-christmas/
+python3 make_theme.py --units f --clock 24 # one variant -> sources/island-time-f-24h/
+python3 make_theme.py --all                # every edition × variant (32 folders)
+
+python3 -m unittest discover -s tests -v   # all tests (builds every variant into a temp dir, ~2 s)
+python3 -m unittest tests.test_make_theme.BuiltThemes.test_units   # one test
+
+python3 tools/stheme.py build sources/island-time island-time.stheme
+python3 tools/stheme.py validate island-time.stheme
+python3 tools/stheme.py preview island-time.stheme preview --time 2026-09-23T11:30:20 --seconds 6 \
+  --data wx.temp=19 --data wx.code=1 --data wx.day=1
+python3 tools/stheme.py install island-time.stheme --host <tv-ip> --password <pw> --activate [--replace]
+```
+
+`sources/`, `dist/`, `tools/` and `*.stheme` are build output and gitignored. The
+`preview*.gif` files in the repo root are checked in and used by the README; regenerate
+them with `stheme.py preview` (choose `--time`/`--data` to show the scene in question) when
+the art changes.
+
+## Release
+
+CI (`.github/workflows/build.yml`) runs the `test` job, then the `build` job (build and
+validate every variant) on each push and PR. Pushing a tag `vX.Y.Z` publishes a GitHub
+Release, and the job fails unless the tag equals `VERSION` in `make_theme.py`, so bump
+`VERSION` first. The release notes (in the workflow) and the README list the editions by
+hand; update both, and add a `preview-<edition>.gif`, when adding one.
+
+The firmware limits the tests enforce (40 layers, 36 show rules, 16 KiB manifest) are close:
+the busiest variant uses 36 layers and 31 rules. The 24-hour variants have 2 fewer layers (no
+AM/PM text and shadow).
+
+## Architecture of make_theme.py
+
+- **Pixel art** is drawn at half resolution (120×120 scene) and doubled with nearest-neighbour
+  (`S = 2`, `up()`, `save()`). Sprites are ASCII grids whose characters index the palette `P`;
+  `blit()` draws them. All geometry constants (`HORIZON`, `ISLAND_C`, `BOX`, …) are half-res;
+  `scr()` converts to screen pixels for `theme.json`. Exception: the moon animation is saved at
+  screen resolution (`double=False`).
+- **Activities**: each `frames_*()` returns exactly 8 frames. `ACTIVITIES` maps the index
+  constants `FISH, WALK, WAVE, …` to them, and they are concatenated in index order into one
+  `castaway` animation (13 activities × 8 = 104 frames). Three layers
+  (morning/daytime/evening) share that animation, each with a `show` rule on `time.hour` and a
+  `frame` binding on `time.minute` using `stops` with `group: 8`. Schedules are `MORNING`,
+  `DAYTIME`, `EVENING` (max 16 stops each; each keeps the :30 ship/wave). Sleeping is a separate
+  `sleep` animation. Adding an activity: new `frames_*()`, a new constant, an `ACTIVITIES` entry.
+- **Timed events without extra logic**: ship and gull move via `x` bound to `time.second` and
+  appear via `show` on `time.minute`; the drifting clouds bind `x` to `time.minute`. Date-only
+  events (New Year fireworks) use `on_days()`, which parks the layer off-screen through clamped
+  `x`/`y` bindings on `time.day`, saving show rules.
+- **Weather** comes from Open-Meteo via the `wx` data source (`temp`, `code`, `day`), using the
+  device's location. Weather-code ranges (`rain_codes`, `overcast_codes`, …) drive the sky/
+  precipitation layers. Every day/night layer has a `-fb` twin keyed on `time.hour` that only
+  shows when `wx.day` is missing, so the theme looks right offline. The daytime castaway layer
+  has `missing: True` so something shows before the clock is set.
+- **Layer order is draw order** in the `layers` list (sky → celestial → ship/gull → island →
+  edition overlay → shark → castaway → rain/snow → text). Text layers come in pairs with a
+  `-sh` drop shadow via `text()`.
+- **Editions** are entries in `EDITIONS` (theme id, name, hat colour, band colour; `None` is the
+  base theme) plus `EDITION_ART` (overlay frames function and fps). Overlays are full-scene
+  120×120 half-res frames, drawn under the castaway, and are not darkened at night. `build()`
+  swaps `P["Y"]`/`P["y"]` for the hat and has a few `if edition == ...` branches (Christmas
+  forces overcast sky and snow; July 4th adds an evening fireworks layer). Each edition has its
+  own theme id so they install side by side. Keep overlay art clear of where he stands and of
+  the campfire (`FIRE_X`) and fishing line on the right of the island.
+- **Variants** (`build(edition, units, clock, dest)`, `UNITS`, `CLOCKS`, `variant_name()`): the
+  firmware exposes no unit or 12/24h setting to themes, so each combination is its own package
+  in `sources/<id>[-f][-24h]/`. Variants keep the edition's theme id (installing one replaces
+  another) and get a name suffix like `(F, 24h)`. °F adds `&temperature_unit=fahrenheit` to the
+  Open-Meteo URL and uses °F colour stops; 24h uses `{HH}` and drops the AM/PM layers.
+- `theme.json` is written one layer per line on purpose: it must stay under the firmware's
+  16 KiB limit, which fully indented JSON would exceed.

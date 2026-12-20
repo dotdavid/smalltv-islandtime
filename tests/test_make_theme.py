@@ -1,0 +1,214 @@
+"""Tests for make_theme.py: the art tables, the schedules, and every built variant's
+theme.json against the firmware limits and the variant it claims to be.
+
+    python3 -m unittest discover -s tests -v
+
+stheme.py validate (run in CI) remains the authority on the format itself; these tests
+catch the mistakes that still validate, such as a schedule that skips the :30 wave, a
+Fahrenheit variant that fetches Celsius, or a theme creeping up on the layer limit.
+"""
+import contextlib
+import io
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import make_theme as mt  # noqa: E402
+
+# Firmware limits (smalltv-mod release images); see the themes docs, "Limits and storage".
+MAX_LAYERS = 40
+MAX_SHOW_RULES = 36
+MAX_RULES_PER_LAYER = 4
+MAX_MANIFEST_BYTES = 16 * 1024
+MAX_FRAME_STOPS = 16
+MAX_COLOR_STOPS = 8
+MAX_NAME_BYTES = 96
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
+
+
+class Art(unittest.TestCase):
+    def test_every_activity_has_8_frames_of_the_box_size(self):
+        self.assertEqual(sorted(mt.ACTIVITIES), list(range(len(mt.ACTIVITIES))))
+        for g, fn in mt.ACTIVITIES.items():
+            frames = fn()
+            with self.subTest(activity=fn.__name__):
+                self.assertEqual(len(frames), 8, "the frame binding plays groups of 8")
+                for fr in frames:
+                    self.assertEqual(fr.size, (mt.BOX[2], mt.BOX[3]))
+
+    def test_every_edition_has_scene_sized_art(self):
+        self.assertEqual(set(mt.EDITION_ART), {e for e in mt.EDITIONS if e})
+        for edition, (fn, fps) in mt.EDITION_ART.items():
+            frames = fn()
+            with self.subTest(edition=edition):
+                self.assertTrue(1 <= len(frames) <= 240)
+                self.assertTrue(1 <= fps <= 15)
+                for fr in frames:
+                    self.assertEqual(fr.size, (120, 120), "overlays are full-scene, half-res")
+
+
+class Schedules(unittest.TestCase):
+    def test_schedules(self):
+        for name in ("MORNING", "DAYTIME", "EVENING"):
+            stops = getattr(mt, name)
+            ats = [s["at"] for s in stops]
+            with self.subTest(schedule=name):
+                self.assertLessEqual(len(stops), MAX_FRAME_STOPS)
+                self.assertEqual(ats[0], 0, "starts on the hour")
+                self.assertEqual(ats, sorted(set(ats)), "minutes rise and do not repeat")
+                self.assertTrue(all(0 <= a <= 59 for a in ats))
+                self.assertTrue(all(s["frame"] in mt.ACTIVITIES for s in stops))
+                self.assertIn({"at": 30, "frame": mt.WAVE}, stops, "he waves at the :30 ship")
+                self.assertIn({"at": 31, "frame": mt.FISH if name != "EVENING" else mt.STARS}, stops,
+                              "and stops waving when it has gone")
+
+
+class Editions(unittest.TestCase):
+    def test_ids_and_names(self):
+        ids = [v[0] for v in mt.EDITIONS.values()]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(mt.EDITIONS[None][0], "island-time")
+        for edition, (theme_id, name, hat, band) in mt.EDITIONS.items():
+            with self.subTest(edition=edition):
+                self.assertTrue(ID_RE.match(theme_id))
+                if edition:
+                    self.assertEqual(theme_id, "island-time-" + edition)
+                    self.assertTrue(name.startswith("Island Time: "))
+                for c in (hat, band):
+                    self.assertTrue(len(c) == 3 and all(0 <= v <= 255 for v in c))
+
+    def test_variant_names_are_unique(self):
+        names = [mt.variant_name(v[0], u, c) for v in mt.EDITIONS.values() for u in mt.UNITS for c in mt.CLOCKS]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(mt.variant_name("island-time", "c", 12), "island-time",
+                         "CI reads the version from sources/island-time/")
+        self.assertEqual(mt.variant_name("island-time-lunar", "f", 24), "island-time-lunar-f-24h")
+
+
+def rules(layer):
+    return layer.get("show", [])
+
+
+class BuiltThemes(unittest.TestCase):
+    """Builds every edition in every variant once, into a temporary folder."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.built = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            for edition in mt.EDITIONS:
+                for units in mt.UNITS:
+                    for clock in mt.CLOCKS:
+                        out = mt.build(edition, units, clock, dest=cls.tmp.name)
+                        cls.built[(edition, units, clock)] = out
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def each(self):
+        """(edition, units, clock), folder, theme.json text, parsed theme for every variant.
+        Callers wrap each one in self.subTest(variant=folder.name)."""
+        for key, out in self.built.items():
+            raw = (out / "theme.json").read_text()
+            yield key, out, raw, json.loads(raw)
+
+    def test_all_variants_built(self):
+        self.assertEqual(len(self.built), len(mt.EDITIONS) * len(mt.UNITS) * len(mt.CLOCKS))
+
+    def test_firmware_limits(self):
+        for _, out, raw, theme in self.each():
+            with self.subTest(variant=out.name):
+                layers = theme["layers"]
+                self.assertLessEqual(len(raw.encode()), MAX_MANIFEST_BYTES)
+                self.assertLessEqual(len(layers), MAX_LAYERS)
+                self.assertLessEqual(sum(len(rules(l)) for l in layers), MAX_SHOW_RULES)
+                ids = [l["id"] for l in layers]
+                self.assertEqual(len(ids), len(set(ids)), "layer ids are unique")
+                for l in layers:
+                    self.assertTrue(ID_RE.match(l["id"]), l["id"])
+                    self.assertLessEqual(len(rules(l)), MAX_RULES_PER_LAYER, l["id"])
+                    for prop, b in l.get("bind", {}).items():
+                        if prop == "frame" and "stops" in b:
+                            self.assertLessEqual(len(b["stops"]), MAX_FRAME_STOPS, l["id"])
+                        if prop == "color":
+                            self.assertLessEqual(len(b["stops"]), MAX_COLOR_STOPS, l["id"])
+                    for k in ("x", "y"):
+                        if k in l:
+                            self.assertTrue(-240 <= l[k] <= 479, f"{l['id']}.{k}")
+
+    def test_sources_exist_with_the_declared_frame_counts(self):
+        for _, out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                for l in theme["layers"]:
+                    if l["type"] == "image":
+                        self.assertTrue((out / l["source"]).is_file(), l["source"])
+                    elif l["type"] == "animation":
+                        frames = sorted((out / l["source"]).glob("*.png"))
+                        self.assertEqual(len(frames), l["frames"], l["id"])
+                        stops = l.get("bind", {}).get("frame", {})
+                        if "group" in stops:
+                            self.assertEqual(l["frames"] % stops["group"], 0, l["id"])
+                            self.assertTrue(all(s["frame"] < l["frames"] // stops["group"]
+                                                for s in stops["stops"]), l["id"])
+
+    def test_identity(self):
+        for (edition, units, clock), out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                theme_id, name, _, _ = mt.EDITIONS[edition]
+                meta = theme["theme"]
+                self.assertEqual(meta["id"], theme_id, "variants share their edition's id")
+                self.assertEqual(meta["version"], mt.VERSION)
+                self.assertTrue(meta["name"].startswith(name))
+                self.assertEqual("F" in meta["name"][len(name):], units == "f")
+                self.assertEqual("24h" in meta["name"], clock == 24)
+                self.assertLessEqual(len(meta["name"].encode()), MAX_NAME_BYTES)
+                self.assertEqual(out.name, mt.variant_name(theme_id, units, clock))
+
+    def test_units(self):
+        for (_, units, _), out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                url = theme["data"][0]["url"]
+                self.assertEqual("temperature_unit=fahrenheit" in url, units == "f")
+                temp = next(l for l in theme["layers"] if l["id"] == "temp")
+                self.assertEqual(temp["value"], "{wx.temp}" + units.upper())
+                stops = [s["at"] for s in temp["bind"]["color"]["stops"]]
+                self.assertEqual(stops, sorted(stops))
+                # warm from about 22 C / 72 F in both units
+                self.assertEqual(stops[2], 22 if units == "c" else 72)
+
+    def test_clock(self):
+        for (_, _, clock), out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                by_id = {l["id"]: l for l in theme["layers"]}
+                self.assertEqual(by_id["time"]["value"], "{HH}:{MM}" if clock == 24 else "{hh}:{MM}")
+                self.assertEqual("ampm" in by_id, clock == 12)
+                self.assertEqual(by_id["time-sh"]["value"], by_id["time"]["value"], "shadow matches")
+
+    def test_edition_overlay(self):
+        for (edition, _, _), out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                ids = {l["id"] for l in theme["layers"]}
+                for other in mt.EDITION_ART:
+                    self.assertEqual(other in ids, other == edition)
+                self.assertEqual("july4-fireworks" in ids, edition == "july4")
+
+    def test_layer_order(self):
+        """Sky under the island, the castaway over it, the text on top."""
+        for _, out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                order = [l["id"] for l in theme["layers"]]
+                pos = order.index
+                self.assertLess(pos("sky-day"), pos("island-day"))
+                self.assertLess(pos("island-day"), pos("morning"))
+                self.assertLess(pos("snow"), pos("time-sh"))
+                self.assertEqual(order[-2:], ["temp-sh", "temp"])
+
+
+if __name__ == "__main__":
+    unittest.main()
