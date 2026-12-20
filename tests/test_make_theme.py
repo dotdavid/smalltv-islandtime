@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import make_theme as mt  # noqa: E402
+from PIL import Image  # noqa: E402
 
 # Firmware limits (smalltv-mod release images); see the themes docs, "Limits and storage".
 MAX_LAYERS = 40
@@ -28,6 +29,10 @@ MAX_FRAME_STOPS = 16
 MAX_COLOR_STOPS = 8
 MAX_NAME_BYTES = 96
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
+# Every frame of an animation repaints its whole rectangle through all the layers under it,
+# and the TV draws large rectangles visibly slowly (a 240x160 snow curtain drew like a 90s
+# image download). Keep every animation to about a quarter of the screen.
+MAX_ANIMATION_AREA = 240 * 64
 
 
 class Art(unittest.TestCase):
@@ -197,6 +202,42 @@ class BuiltThemes(unittest.TestCase):
                 for other in mt.EDITION_ART:
                     self.assertEqual(other in ids, other == edition)
                 self.assertEqual("july4-fireworks" in ids, edition == "july4")
+
+    def test_animations_are_small(self):
+        for _, out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                for l in theme["layers"]:
+                    if l["type"] == "animation":
+                        self.assertLessEqual(l["width"] * l["height"], MAX_ANIMATION_AREA, l["id"])
+
+    def test_precipitation_falls_past_the_horizon_and_fades(self):
+        horizon = mt.scr(mt.HORIZON)
+        for _, out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                by_id = {l["id"]: l for l in theme["layers"]}
+                for name in ("rain", "snow"):
+                    l = by_id[name]
+                    self.assertLess(l["y"], horizon)
+                    self.assertGreater(l["y"] + l["height"], horizon, "no hard stop at the horizon")
+                    for fr in sorted((out / l["source"]).glob("*.png")):
+                        alpha = Image.open(fr).getchannel("A")
+                        bottom = max(alpha.crop((0, alpha.height - 2, alpha.width, alpha.height)).getdata())
+                        self.assertLess(bottom, 128, f"{fr.parent.name}/{fr.name} fades out at the bottom")
+
+    def test_weather(self):
+        for (edition, _, _), out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                data = theme["data"][0]
+                url = data["url"]
+                self.assertIn("wind_speed_10m", url)
+                self.assertNotIn("wind_speed_unit", url, "wind stays in km/h; the threshold is in km/h")
+                paths = {f["id"]: f["path"] for f in data["fields"]}
+                self.assertEqual(paths["wind"], "current.wind_speed_10m")
+                by_id = {l["id"]: l for l in theme["layers"]}
+                self.assertEqual(by_id["wind"]["show"], [{"source": "wx.wind", "in": [[mt.WIND_KMH, 999]]}])
+                self.assertEqual(by_id["rain"]["show"][0]["source"], "wx.code")
+                # Christmas snows whatever the weather (once); the rest only when it snows
+                self.assertEqual("show" in by_id["snow"], edition != "christmas")
 
     def test_layer_order(self):
         """Sky under the island, the castaway over it, the text on top."""
