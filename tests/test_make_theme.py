@@ -249,6 +249,7 @@ class BuiltThemes(unittest.TestCase):
             with self.subTest(variant=out.name):
                 data = theme["data"][0]
                 url = data["url"]
+                self.assertTrue(url.startswith("http://"), "https does not finish in the 3 s the TV allows")
                 self.assertIn("wind_speed_10m", url)
                 self.assertNotIn("wind_speed_unit", url, "wind stays in km/h; the threshold is in km/h")
                 paths = {f["id"]: f["path"] for f in data["fields"]}
@@ -293,7 +294,8 @@ class BuiltThemes(unittest.TestCase):
                 gull = next((l for l in theme["layers"] if l["id"] == "gull"), None)
                 self.assertEqual(gull is None, edition == "christmas", "it always snows at Christmas")
                 if gull:
-                    self.assertIn({"source": "wx.day", "in": [[1, 1]], "missing": True}, rules(gull))
+                    self.assertIn({"source": "wx.day", "in": [[1, 1]]}, rules(gull),
+                                  "it does not fly when there is no feed to say it is day")
                     y = gull["bind"]["y"]
                     self.assertEqual((y["source"], y["input"]), ("wx.code", [2, 3]))
                     self.assertLessEqual(y["output"][1] + gull["height"], 0, "off-screen when overcast")

@@ -87,7 +87,9 @@ replace the theme it is showing, so activate another theme first.
   events (New Year fireworks, cropped to the sky the bursts use) use `on_days()`, which parks the
   layer off-screen through clamped `x`/`y` bindings on `time.day`, saving show rules.
 - **Weather** comes from Open-Meteo via the `wx` data source (`temp`, `wind`, `code`, `day`),
-  using the device's location. Weather-code ranges (`rain_codes`, `overcast_codes`, …) drive the
+  using the device's location. It is fetched over plain `http`: the firmware gives a fetch 3 s in
+  all, and `https` always failed on a TV (`fetchLast` in the TV's `/api/status` says how the last
+  fetch went; previews never fetch). Weather-code ranges (`rain_codes`, `overcast_codes`, …) drive the
   sky/precipitation layers. Rain and snow fill only the sky band (`PRECIP_Y`, `PRECIP_H`), a
   little past the horizon, and `fade_out()` fades their bottom rows; their frame counts divide
   `PRECIP_H` so they loop seamlessly. Wind gusts (`wind_frames()`, `WIND_Y`/`WIND_H`) show above
