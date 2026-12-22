@@ -878,7 +878,7 @@ def rain_frames():
         d = ImageDraw.Draw(img)
         for (x, y) in drops:
             yy = (y + f * PRECIP_H // RAIN_FRAMES) % PRECIP_H
-            xx = (x - f * 2) % 120
+            xx = (x - yy // 3) % 120    # slant follows the height, so both wrap together
             d.line([(xx, yy), (xx - 1, yy + 3)], fill=(170, 200, 240))
         out.append(fade_out(img))
     return out
