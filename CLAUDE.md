@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 "Island Time": a pixel-art castaway theme clock for the GeekMagic SmallTV running
-[smalltv-mod](https://github.com/giovi321/smalltv-mod) (3.18.0+), plus holiday editions
+[smalltv-mod](https://github.com/giovi321/smalltv-mod) (3.19.0+), plus holiday editions
 (christmas, halloween, valentine, stpatricks, easter, lunar, july4), each in four variants
 (°C/°F × 12/24-hour). The whole project is one script, `make_theme.py` (Python 3 + Pillow),
 which draws every image and writes `theme.json` (theme format spec 2). Unit tests are in

@@ -108,8 +108,8 @@ than taking up another of the TV's 16 slots. Each file is 105–115 KB. They're 
 
 ## Install
 
-You need **smalltv-mod 3.18.0 or later**. The theme picks up the TV's own location for
-the weather, which needs a release after 3.17.0.
+You need **smalltv-mod 3.19.0 or later**. The theme picks up the TV's own location for
+the weather, which 3.19.0 added.
 
 1. Download a `.stheme` file from the [latest release](https://github.com/dotdavid/smalltv-islandtime/releases/latest)
 2. In the TV's web UI, open **Display → Theme clocks → Install .stheme** and choose the file
