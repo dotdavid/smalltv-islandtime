@@ -103,7 +103,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/*.stheme \
             --repo "$GITHUB_REPOSITORY" \
             --title "Island Time $GITHUB_REF_NAME" \
-            --notes "Install a \`.stheme\` file from **Display → Theme clocks → Install .stheme** on a SmallTV running smalltv-mod 3.18.0 or later, then allow the location for the theme so the weather works. See the [README](https://github.com/$GITHUB_REPOSITORY#install).
+            --notes "Install a \`.stheme\` file from **Display → Theme clocks → Install .stheme** on a SmallTV running smalltv-mod 3.19.0 or later, then allow the location for the theme so the weather works. See the [README](https://github.com/$GITHUB_REPOSITORY#install).
 
           Every theme comes in four variants. \`island-time.stheme\` is °C with a 12-hour clock; add \`-f\` for °F and \`-24h\` for a 24-hour clock, e.g. \`island-time-f-24h.stheme\`. Variants of one theme replace each other when installed.
 
