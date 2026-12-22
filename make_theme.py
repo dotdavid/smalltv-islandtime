@@ -1388,7 +1388,7 @@ CLOCKS = (12, 24)
 def variant_name(theme_id, units, clock):
     """Folder (and .stheme file) name of one variant: island-time[-f][-24h]."""
     return theme_id + ("-f" if units == "f" else "") + ("-24h" if clock == 24 else "")
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 # Activity groups in the "castaway" animation (8 frames each).
 FISH, WALK, WAVE, BONK, STRETCH, BREAKFAST, TALLY, RAFT, CASTLE, JUGGLE, CAMPFIRE, ROAST, STARS = range(13)
