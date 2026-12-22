@@ -1442,7 +1442,7 @@ def force_weather(layers, weather, dark_hours):
                 visible &= any(a <= forced[rule["source"]] <= b for a, b in rule["in"])
             elif rule["source"] == "wx.day":
                 if rule["in"] == [[1, 1]]:
-                    show.append({"source": "time.hour", "in": light_hours, "missing": True})
+                    show.append({**rule, "source": "time.hour", "in": light_hours})
                 elif rule["in"] == [[0, 0]]:
                     show.append({"source": "time.hour", "in": dark_hours})
                 else:                           # a "-fb" twin, for when there is no feed
@@ -1640,13 +1640,15 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
         {"id": "ship", "type": "image", "x": -40, "y": scr(HORIZON) - 18, "source": "images/ship.png",
          "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [-36, 240]}},
          "show": [{"source": "time.minute", "in": [[30, 30]]}]},
-        # The gull roosts at night and in bad weather, when its flight would cross the rain
+        # The gull flies only when the feed says it is day: with no feed it could be night. It
+        # roosts in bad weather too, when its flight would cross the rain
         # and have the TV redraw both.
         {"id": "gull", "type": "animation", "x": 250, "y": 104, "width": gw, "height": gh,
          "source": "animations/gull", "frames": 2, "fps": 4, "loop": True,
          "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [250, -20]},
                   "y": when_overcast(-60, 104)},
-         "show": [{"source": "time.minute", "every": 5, "in": [[2, 2]]}, by_day]},
+         "show": [{"source": "time.minute", "every": 5, "in": [[2, 2]]},
+                  {"source": "wx.day", "in": [[1, 1]]}]},
         {"id": "palm-day", "type": "image", "x": scr(palms["day"][0]), "y": scr(palms["day"][1]),
          "source": "images/palm-day.png",
          "show": [by_day]},
@@ -1709,8 +1711,9 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
         "theme": {"id": theme_id, "name": theme_name, "author": "dotdavid", "version": VERSION},
         "display": {"width": 240, "height": 240, "background": "#40a0f0"},
         "data": [{
-            "id": "wx", "interval": 900, "insecureTls": True, "location": True,
-            "url": "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+            "id": "wx", "interval": 900, "location": True,
+            # Not https: the firmware allows a fetch 3 seconds in all, and on a TV https always failed.
+            "url": "http://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
                    "&current=temperature_2m,weather_code,is_day,wind_speed_10m"
                    + ("&temperature_unit=fahrenheit" if units == "f" else ""),
             "fields": [{"id": "temp", "path": "current.temperature_2m", "decimals": 0},

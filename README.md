@@ -37,7 +37,7 @@ Half past every hour a ship sails along the horizon. He jumps and waves. It does
 </tr>
 <tr>
 <td valign="top"><img src="preview-coconut.gif" alt="Coconut" width="100%"/><br/>
-<b>Every five minutes</b><br/><sub>A seagull flies over, unless it is dark or the weather is bad. And at :20 and :50, coconut o'clock.</sub></td>
+<b>Every five minutes</b><br/><sub>A seagull flies over, by day and in fair weather. And at :20 and :50, coconut o'clock.</sub></td>
 <td></td>
 <td></td>
 </tr>
@@ -135,6 +135,9 @@ mode or theme first, then add `--replace`.
 Each theme sends the TV's location, rounded to 2 decimal places (about 1 km), to
 `api.open-meteo.com` every 15 minutes to fetch the temperature, the weather code, the
 wind speed and whether it is day. It sends nothing until you allow it per theme (step 5 above).
+
+The request goes over plain `http`, because the TV does not manage an `https` one in the time its
+firmware allows. So your internet provider, or anyone else on the way, could read that location.
 
 ## Rebuild or remix
 
