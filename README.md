@@ -37,7 +37,7 @@ Half past every hour a ship sails along the horizon. He jumps and waves. It does
 </tr>
 <tr>
 <td valign="top"><img src="preview-coconut.gif" alt="Coconut" width="100%"/><br/>
-<b>Every five minutes</b><br/><sub>A seagull flies over. And at :20 and :50, coconut o'clock.</sub></td>
+<b>Every five minutes</b><br/><sub>A seagull flies over, unless it is dark or the weather is bad. And at :20 and :50, coconut o'clock.</sub></td>
 <td></td>
 <td></td>
 </tr>
@@ -153,6 +153,8 @@ python3 stheme.py preview island-time.stheme preview --time 2026-09-23T11:30:20 
 `python3 make_theme.py` on its own builds only the everyday theme (°C, 12-hour).
 `--edition christmas` (or `halloween`, `valentine`, `stpatricks`, `easter`, `lunar`, `july4`)
 picks an edition, and `--units f` and `--clock 24` pick a variant.
+`--force-weather rain` (or `clear`, `cloudy`, `overcast`, `fog`, `snow`, `wind`, `storm`,
+`blizzard`) makes a test build that always shows that weather and installs beside the real theme.
 
 The unit tests build every variant into a temporary folder and check each one against the
 firmware's limits and against the variant it should be. Pull requests must pass them:

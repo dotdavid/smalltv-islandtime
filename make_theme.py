@@ -211,7 +211,8 @@ TRUNK_BASE = (44, 88)
 CROWN = (36, 46)
 
 # Castaway animation box (half-res), and island surface inside it.
-BOX = (30, 44, 62, 48)           # x, y, w, h  -> screen (60, 88, 124, 96)
+BOX = (44, 58, 47, 33)           # x, y, w, h  -> screen (88, 116, 94, 66); no bigger than the art needs
+PALM_Y = 68                      # above this row things pass behind the palm
 FEET_Y = 86 - BOX[1]             # sprite bottom row sits on the sand
 
 
@@ -449,22 +450,18 @@ def frames_coconut():
     out = []
     px = bx(46)                      # just right of the trunk, facing left
     nut = (92, 58, 26)
-    fall = [None, None, by(52), by(60), by(68), None, None, None]
+    fall = [None, None, None, by(60), by(68), None, None, None]   # out of the palm
     for f in range(8):
         img = box_img()
         d = ImageDraw.Draw(img)
         if f < 2:
-            shake = f % 2
-            blit(img, PUSH, px - shake, stand_y(PUSH), flip=True)
-            # rustle marks by the crown
-            for (dx, dy) in [(-10, -2), (12, 0), (-6, -8)]:
-                cx, cy = bx(CROWN[0] + dx), by(CROWN[1] + dy)
-                d.point([(cx, cy), (cx + (1 if shake else -1), cy - 1)], fill=(255, 255, 255))
+            blit(img, PUSH, px - f % 2, stand_y(PUSH), flip=True)
         elif f < 5:
             blit(img, PUSH, px, stand_y(PUSH), flip=True)
             y = fall[f]
             hx = px + 4
-            d.rectangle([hx, y, hx + 1, y + 1], fill=nut)
+            if y is not None:
+                d.rectangle([hx, y, hx + 1, y + 1], fill=nut)
         else:
             blit(img, DAZED, px, stand_y(DAZED))
             # stars circling the head
@@ -851,8 +848,14 @@ def cloud(dark=False):
 PRECIP_Y = 40                       # half-res top of the band (screen y 80)
 PRECIP_H = HORIZON + 6 - PRECIP_Y   # a little past the horizon (screen 60 px tall)
 PRECIP_FADE = 8                     # rows at the bottom over which flakes and drops fade out
+# Tuned on a TV: slow enough that it has time to spare between redraws. When it is always busy,
+# the rain waits its turn and falls in uneven steps. Rain and castaway share a rate, so one
+# redraw does for both.
+CASTAWAY_FPS = 3
+FOAM_FPS = 1
+PRECIP_FPS = 3
 SNOW_FRAMES = 10                    # PRECIP_H / 10 = 3 half-res pixels a frame
-RAIN_FRAMES = 5                     # PRECIP_H / 5 = 6 half-res pixels a frame
+RAIN_FRAMES = 3                     # PRECIP_H / 3 = 10 half-res pixels a frame
 
 
 def fade_out(img):
@@ -869,7 +872,7 @@ def fade_out(img):
 
 
 def rain_frames():
-    """Frames that loop seamlessly: each drop falls a fifth of the band per frame."""
+    """Frames that loop seamlessly: each drop falls a third of the band per frame."""
     out = []
     rnd = random.Random(3)
     drops = [(rnd.randrange(0, 120), rnd.randrange(0, PRECIP_H)) for _ in range(27)]
@@ -878,7 +881,7 @@ def rain_frames():
         d = ImageDraw.Draw(img)
         for (x, y) in drops:
             yy = (y + f * PRECIP_H // RAIN_FRAMES) % PRECIP_H
-            xx = (x - yy // 3) % 120    # slant follows the height, so both wrap together
+            xx = (x - yy * 3 // 10) % 120    # slant follows the height, so both wrap together
             d.line([(xx, yy), (xx - 1, yy + 3)], fill=(170, 200, 240))
         out.append(fade_out(img))
     return out
@@ -1409,11 +1412,64 @@ EVENING = schedule((0, CAMPFIRE), (10, ROAST), (20, CAMPFIRE), (28, WALK), (30, 
                    (42, CAMPFIRE), (50, ROAST), (56, STARS))
 
 
-def build(edition=None, units="c", clock=12, dest=None):
+# Weather for test builds (--force-weather): (Open-Meteo weather code, wind in km/h).
+FORCED_WEATHER = {
+    "clear": (0, 0),
+    "cloudy": (2, 0),
+    "overcast": (3, 0),
+    "fog": (45, 0),
+    "rain": (61, 0),
+    "snow": (73, 0),
+    "wind": (2, 40),
+    "storm": (95, 60),          # rain and wind
+    "blizzard": (75, 60),       # snow and wind
+}
+
+
+def force_weather(layers, weather, dark_hours):
+    """The layers with the weather decided now instead of by the feed: weather rules that hold
+    are dropped, and so are layers whose rules do not. Day and night follow the clock, so a
+    test build looks right on a TV that has not been allowed to fetch the weather."""
+    code, wind = FORCED_WEATHER[weather]
+    forced = {"wx.code": code, "wx.wind": wind}
+    light_hours = [[h, h] for h in range(24) if not any(a <= h <= b for a, b in dark_hours)]
+    light_hours = [[light_hours[0][0], light_hours[-1][1]]]
+    out = []
+    for layer in layers:
+        show, visible = [], True
+        for rule in layer.get("show", []):
+            if rule["source"] in forced:
+                visible &= any(a <= forced[rule["source"]] <= b for a, b in rule["in"])
+            elif rule["source"] == "wx.day":
+                if rule["in"] == [[1, 1]]:
+                    show.append({"source": "time.hour", "in": light_hours, "missing": True})
+                elif rule["in"] == [[0, 0]]:
+                    show.append({"source": "time.hour", "in": dark_hours})
+                else:                           # a "-fb" twin, for when there is no feed
+                    visible = False
+            else:
+                show.append(rule)
+        y = layer.get("bind", {}).get("y", {})
+        if y.get("source") == "wx.code":        # parked off-screen, or not, by the weather
+            fair, bad = y["output"]
+            y = bad if code >= y["input"][1] else fair
+            visible &= y >= 0
+            layer = {**layer, "y": y, "bind": {k: v for k, v in layer["bind"].items() if k != "y"}}
+        if visible:
+            layer = {k: v for k, v in layer.items() if k != "show"}
+            out.append({**layer, "show": show} if show else layer)
+    return out
+
+
+def build(edition=None, units="c", clock=12, dest=None, weather=None):
     """Write one variant's theme.json and pictures to dest/<variant name>/ (default sources/)
-    and return that folder."""
+    and return that folder. `weather` (a FORCED_WEATHER name) makes a test build that always
+    shows that weather, with its own theme id so it installs beside the real theme."""
     theme_id, theme_name, hat, band = EDITIONS[edition]
     tags = (["F"] if units == "f" else []) + (["24h"] if clock == 24 else [])
+    if weather:
+        theme_id += "-test-" + weather
+        tags.append("test: " + weather)
     if tags:
         theme_name += " (" + ", ".join(tags) + ")"
     out = Path(dest or ROOT / "sources") / variant_name(theme_id, units, clock)
@@ -1422,16 +1478,25 @@ def build(edition=None, units="c", clock=12, dest=None):
     (out / "images").mkdir(parents=True)
     P["Y"], P["y"] = hat, band                      # the edition's hat
 
-    save(background(False), out / "images/day.png")
-    save(background(True), out / "images/night.png")
-    save(foreground(False), out / "images/island-day.png")
-    save(foreground(True), out / "images/island-night.png")
+    # Every picture under a change costs the TV three storage reads a row, so the island is
+    # part of the sky pictures. Only the palm's top, which the clouds, the ship and the gull
+    # pass behind, is a layer of its own.
+    palms = {}
+    for night, name in ((False, "day"), (True, "night")):
+        fg = foreground(night)
+        palm = fg.crop((0, 0, 120, PALM_Y))
+        palms[name] = palm.getbbox()
+        save(palm.crop(palms[name]), out / f"images/palm-{name}.png")
+        fg.paste((0, 0, 0, 0), (0, 0, 120, PALM_Y))
+        for art, file in ((background(night), name), (overcast(night), "overcast-" + name)):
+            art.alpha_composite(fg)
+            pic = up(art)
+            if file == "day":                       # the sun in it, too
+                pic.alpha_composite(sun_image(), (196, 10))
+            pic.save(out / f"images/{file}.png")
     save(ship(), out / "images/ship.png")
     save(cloud(), out / "images/cloud.png")
     save(cloud(dark=True), out / "images/cloud-dark.png")
-    save(overcast(False), out / "images/overcast-day.png")
-    save(overcast(True), out / "images/overcast-night.png")
-    sun_image().save(out / "images/sun.png")
     save(shark_fin(), out / "images/shark.png")
 
     def anim(name, frames, double=True):
@@ -1449,7 +1514,9 @@ def build(edition=None, units="c", clock=12, dest=None):
     (rw, rh), _ = anim("rain", rain_frames())
     (ww, wh), _ = anim("wind", wind_frames())
     anim("snow", snow_frames())
-    (fw, fh), _ = anim("foam", foam_frames())
+    foam = foam_frames()                            # only the rows it uses: it must not touch his box
+    foam_y = min(fr.getbbox()[1] for fr in foam)
+    (fw, fh), _ = anim("foam", [fr.crop((0, foam_y, *fr.size)) for fr in foam])
     (mw, mh), _ = anim("moon", moon_frames(), double=False)
     # Fireworks cropped to the sky the bursts use: a full-screen animation repaints the whole
     # screen every frame, which the TV draws visibly slowly.
@@ -1483,7 +1550,12 @@ def build(edition=None, units="c", clock=12, dest=None):
     snow_codes = [[71, 77], [85, 86]]
     cloud_codes = [[1, 2]]                 # partly cloudy: a white cloud drifts by
     overcast_codes = [[3, 3], [45, 99]]    # overcast, fog, drizzle, rain, snow, storms
-    clear_codes = [[0, 2]]                 # sun or moon visible
+    clear_codes = [[0, 2]]                 # moon visible
+    blue_codes = [[0, 2], [4, 44]]         # every code that is not overcast
+    # Only the sky in view is shown: the TV reads every full-screen picture under
+    # a change, even one that is completely covered, and each one slows every animation down.
+    by_day = {"source": "wx.day", "in": [[1, 1]], "missing": True}
+    by_night = {"source": "wx.day", "in": [[0, 0]]}
     shadow = "#0b1420"
 
     def on_days(x0, y0, first, last):
@@ -1492,6 +1564,11 @@ def build(edition=None, units="c", clock=12, dest=None):
         so a date window costs no show rules."""
         return {"x": {"source": "time.day", "input": [first - 1, first], "output": [-240, x0]},
                 "y": {"source": "time.day", "input": [last, last + 1], "output": [y0, 479]}}
+
+    def when_overcast(y, otherwise):
+        """A `y` binding that parks a layer off-screen by the weather, for no show rule.
+        (Codes 0-2 are fair, 3 and up overcast or worse.)"""
+        return {"source": "wx.code", "input": [2, 3], "output": [otherwise, y]}
 
     def month(m):
         return {"source": "time.month", "in": [[m, m]]}
@@ -1507,7 +1584,7 @@ def build(edition=None, units="c", clock=12, dest=None):
         if missing:
             rule["missing"] = True
         return {"id": id_, "type": "animation", "x": scr(BOX[0]), "y": scr(BOX[1]), "width": cw,
-                "height": ch, "source": "animations/castaway", "frames": n_acts, "fps": 3, "loop": True,
+                "height": ch, "source": "animations/castaway", "frames": n_acts, "fps": CASTAWAY_FPS, "loop": True,
                 "bind": {"frame": {"source": "time.minute", "stops": stops, "group": 8}},
                 "show": [rule]}
 
@@ -1532,24 +1609,24 @@ def build(edition=None, units="c", clock=12, dest=None):
     if edition == "christmas":
         # A white Christmas whatever the forecast says: the grey sky alone, not drawn over the
         # blue one, since every repaint reads every full-screen layer under it.
-        layers = [{"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png"}]
+        layers = [{"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png",
+                   "show": [by_day]}]
     else:
         layers = [
-            {"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/day.png"},
-            {"id": "sun", "type": "image", "x": 196, "y": 10, "source": "images/sun.png",
-             "show": [{"source": "wx.code", "in": clear_codes, "missing": True}]},
+            {"id": "sky-day", "type": "image", "x": 0, "y": 0, "source": "images/day.png",
+             "show": [by_day, {"source": "wx.code", "in": blue_codes, "missing": True}]},
             {"id": "sky-overcast", "type": "image", "x": 0, "y": 0, "source": "images/overcast-day.png",
-             "show": [{"source": "wx.code", "in": overcast_codes}]},
+             "show": [by_day, {"source": "wx.code", "in": overcast_codes}]},
         ]
     layers += [
         # Night sky: from the weather feed's is_day, or by the clock when there is no data.
         {"id": "sky-night", "type": "image", "x": 0, "y": 0, "source": "images/night.png",
-         "show": [{"source": "wx.day", "in": [[0, 0]]}]},
+         "show": [by_night, {"source": "wx.code", "in": blue_codes, "missing": True}]},
         {"id": "sky-night-fb", "type": "image", "x": 0, "y": 0, "source": "images/night.png",
          "show": [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]},
         {"id": "sky-night-overcast", "type": "image", "x": 0, "y": 0, "source": "images/overcast-night.png",
-         "show": [{"source": "wx.day", "in": [[0, 0]]}, {"source": "wx.code", "in": overcast_codes}]},
-        moon("moon", [{"source": "wx.day", "in": [[0, 0]]}, {"source": "wx.code", "in": clear_codes}]),
+         "show": [by_night, {"source": "wx.code", "in": overcast_codes}]},
+        moon("moon", [by_night, {"source": "wx.code", "in": clear_codes}]),
         moon("moon-fb", [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]),
         # New Year fireworks: New Year's Eve from 6 PM and the first hour of the year
         fireworks("nye", 12, 31, [[18, 23]]),
@@ -1557,22 +1634,31 @@ def build(edition=None, units="c", clock=12, dest=None):
         {"id": "cloud", "type": "image", "x": -128, "y": 86, "source": "images/cloud.png",
          "bind": {"x": {"source": "time.minute", "input": [0, 59], "output": [-128, 240]}},
          "show": [{"source": "wx.code", "in": cloud_codes}]},
-        {"id": "cloud-dark", "type": "image", "x": 240, "y": 66, "source": "images/cloud-dark.png",
-         "bind": {"x": {"source": "time.minute", "input": [0, 59], "output": [240, -128]}},
-         "show": [{"source": "wx.code", "in": overcast_codes}]},
+        {"id": "cloud-dark", "type": "image", "x": 240, "y": -60, "source": "images/cloud-dark.png",
+         "bind": {"x": {"source": "time.minute", "input": [0, 59], "output": [240, -128]},
+                  "y": when_overcast(66, -60)}},
         {"id": "ship", "type": "image", "x": -40, "y": scr(HORIZON) - 18, "source": "images/ship.png",
          "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [-36, 240]}},
          "show": [{"source": "time.minute", "in": [[30, 30]]}]},
+        # The gull roosts at night and in bad weather, when its flight would cross the rain
+        # and have the TV redraw both.
         {"id": "gull", "type": "animation", "x": 250, "y": 104, "width": gw, "height": gh,
          "source": "animations/gull", "frames": 2, "fps": 4, "loop": True,
-         "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [250, -20]}},
-         "show": [{"source": "time.minute", "every": 5, "in": [[2, 2]]}]},
-        {"id": "island-day", "type": "image", "x": 0, "y": 0, "source": "images/island-day.png"},
-        {"id": "island-night", "type": "image", "x": 0, "y": 0, "source": "images/island-night.png",
-         "show": [{"source": "wx.day", "in": [[0, 0]]}]},
-        {"id": "island-night-fb", "type": "image", "x": 0, "y": 0, "source": "images/island-night.png",
+         "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [250, -20]},
+                  "y": when_overcast(-60, 104)},
+         "show": [{"source": "time.minute", "every": 5, "in": [[2, 2]]}, by_day]},
+        {"id": "palm-day", "type": "image", "x": scr(palms["day"][0]), "y": scr(palms["day"][1]),
+         "source": "images/palm-day.png",
+         "show": [by_day]},
+        {"id": "palm-night", "type": "image", "x": scr(palms["night"][0]), "y": scr(palms["night"][1]),
+         "source": "images/palm-night.png",
+         "show": [by_night]},
+        {"id": "palm-night-fb", "type": "image", "x": scr(palms["night"][0]), "y": scr(palms["night"][1]),
+         "source": "images/palm-night.png",
          "show": [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]},
     ]
+    if edition == "christmas":            # it always snows, so the gull always roosts
+        layers = [l for l in layers if l["id"] != "gull"]
     layers += art_layers
     if edition == "july4":                # fireworks after dark, before he goes to bed
         layers.append({"id": "july4-fireworks", "type": "animation", "x": fwx, "y": fwy, "width": fww,
@@ -1583,8 +1669,8 @@ def build(edition=None, units="c", clock=12, dest=None):
         {"id": "shark", "type": "image", "x": 250, "y": 206, "source": "images/shark.png",
          "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [250, -24]}},
          "show": [{"source": "time.weekday", "in": [[5, 5]]}, {"source": "time.day", "in": [[13, 13]]}]},
-        {"id": "foam", "type": "animation", "x": scr(ISLAND_C[0] - 30), "y": scr(ISLAND_C[1] - 9),
-         "width": fw, "height": fh, "source": "animations/foam", "frames": 4, "fps": 2, "loop": True},
+        {"id": "foam", "type": "animation", "x": scr(ISLAND_C[0] - 30), "y": scr(ISLAND_C[1] - 9 + foam_y),
+         "width": fw, "height": fh, "source": "animations/foam", "frames": 4, "fps": FOAM_FPS, "loop": True},
         castaway("morning", [[7, 10]], MORNING),
         castaway("daytime", [[11, 16]], DAYTIME, missing=True),    # also shown before the clock is set
         castaway("evening", [[17, 21]], EVENING),
@@ -1592,11 +1678,11 @@ def build(edition=None, units="c", clock=12, dest=None):
          "height": ch, "source": "animations/sleep", "frames": 4, "fps": 1, "loop": True,
          "show": [{"source": "time.hour", "in": NIGHT_H}]},
         {"id": "rain", "type": "animation", "x": 0, "y": scr(PRECIP_Y), "width": rw, "height": rh,
-         "source": "animations/rain", "frames": RAIN_FRAMES, "fps": 6, "loop": True,
+         "source": "animations/rain", "frames": RAIN_FRAMES, "fps": PRECIP_FPS, "loop": True,
          "show": [{"source": "wx.code", "in": rain_codes}]},
     ]
     snow = {"id": "snow", "type": "animation", "x": 0, "y": scr(PRECIP_Y), "width": rw, "height": rh,
-            "source": "animations/snow", "frames": SNOW_FRAMES, "fps": 6, "loop": True}
+            "source": "animations/snow", "frames": SNOW_FRAMES, "fps": PRECIP_FPS, "loop": True}
     if edition != "christmas":            # Christmas snows all the time, so not twice when it snows
         snow["show"] = [{"source": "wx.code", "in": snow_codes}]
     layers.append(snow)
@@ -1615,6 +1701,8 @@ def build(edition=None, units="c", clock=12, dest=None):
     layers += text("temp", 230, 56, "{wx.temp}" + units.upper(), 16, "#ffffff", anchor="top-right", bind={
         "color": {"source": "wx.temp", "stops": [
             {"at": at, "value": v} for at, v in zip(temp_stops, ["#9fd8ff", "#ffffff", "#ffd36b", "#ff8a65"])]}})
+    if weather:
+        layers = force_weather(layers, weather, DARK_FALLBACK)
 
     theme = {
         "spec": 2,
@@ -1649,11 +1737,16 @@ if __name__ == "__main__":
     ap.add_argument("--units", choices=UNITS, default="c", help="temperature in Celsius or Fahrenheit")
     ap.add_argument("--clock", type=int, choices=CLOCKS, default=12, help="12- or 24-hour clock")
     ap.add_argument("--all", action="store_true", help="build every edition in every variant")
+    ap.add_argument("--force-weather", choices=FORCED_WEATHER, metavar="WEATHER",
+                    help="test build that always shows this weather, installed beside the real theme: "
+                         + ", ".join(FORCED_WEATHER))
     args = ap.parse_args()
+    if args.all and args.force_weather:
+        ap.error("--force-weather makes a single test build; it cannot be combined with --all")
     if args.all:
         for ed in EDITIONS:
             for u in UNITS:
                 for c in CLOCKS:
                     build(ed, u, c)
     else:
-        build(args.edition, args.units, args.clock)
+        build(args.edition, args.units, args.clock, weather=args.force_weather)

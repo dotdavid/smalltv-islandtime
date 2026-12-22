@@ -45,6 +45,12 @@ class Art(unittest.TestCase):
                 for fr in frames:
                     self.assertEqual(fr.size, (mt.BOX[2], mt.BOX[3]))
 
+    def test_the_castaway_box_is_no_bigger_than_his_art(self):
+        """Every change of frame repaints the whole box, empty space included."""
+        boxes = [fr.getbbox() for fn in (*mt.ACTIVITIES.values(), mt.frames_sleep) for fr in fn()]
+        used = tuple(f(b[i] for b in boxes) for i, f in enumerate((min, min, max, max)))
+        self.assertEqual(used, (0, 0, mt.BOX[2], mt.BOX[3]))
+
     def test_every_edition_has_scene_sized_art(self):
         self.assertEqual(set(mt.EDITION_ART), {e for e in mt.EDITIONS if e})
         for edition, (fn, fps) in mt.EDITION_ART.items():
@@ -59,14 +65,15 @@ class Art(unittest.TestCase):
         """Every step, the last frame back to the first included, moves the drops alike."""
         frames = [f.getchannel("A").load() for f in mt.rain_frames()]
         dy = mt.PRECIP_H // mt.RAIN_FRAMES
+        dx = dy * 3 // 10
         for f, cur in enumerate(frames):
             nxt = frames[(f + 1) % len(frames)]
             # Pixels that stay on screen and above the faded rows in the next frame.
             drops = [(x, y) for y in range(mt.PRECIP_H - mt.PRECIP_FADE - dy)
-                     for x in range(2, 120) if cur[x, y]]
+                     for x in range(dx, 120) if cur[x, y]]
             with self.subTest(frame=f):
                 self.assertTrue(drops)
-                self.assertEqual([(x, y) for (x, y) in drops if not nxt[x - 2, y + dy]], [])
+                self.assertEqual([(x, y) for (x, y) in drops if not nxt[x - dx, y + dy]], [])
 
 
 class Schedules(unittest.TestCase):
@@ -252,16 +259,109 @@ class BuiltThemes(unittest.TestCase):
                 # Christmas snows whatever the weather (once); the rest only when it snows
                 self.assertEqual("show" in by_id["snow"], edition != "christmas")
 
+    def test_only_the_visible_sky_is_drawn(self):
+        """The TV reads every full-screen picture under an animation, covered or not, on each
+        of its frames: three hidden skies made the rain at night crawl."""
+        def holds(rule, values):
+            v = values.get(rule["source"])
+            return rule.get("missing", False) if v is None else any(a <= v <= b for a, b in rule["in"])
+        for _, out, _, theme in self.each():
+            full = []
+            for l in theme["layers"]:
+                if l["type"] == "image":
+                    with Image.open(out / l["source"]) as img:
+                        if img.size == (240, 240):
+                            full.append(l)
+            for day in (0, 1):
+                for code in (0, 2, 3, 45, 61, 73, 95):
+                    with self.subTest(variant=out.name, day=day, code=code):
+                        values = {"wx.day": day, "wx.code": code, "time.hour": 12 if day else 23}
+                        ids = [l["id"] for l in full if all(holds(r, values) for r in rules(l))]
+                        self.assertEqual(len(ids), 1, ids)
+
+    def test_rain_and_snow_stay_within_the_redraw_budget(self):
+        """Above about 80,000 animated pixels a second the TV cannot keep up."""
+        _, _, _, theme = next(self.each())
+        by_id = {l["id"]: l for l in theme["layers"]}
+        for falling in ("rain", "snow"):
+            playing = [by_id[i] for i in (falling, "daytime", "foam")]
+            self.assertLessEqual(sum(l["width"] * l["height"] * l["fps"] for l in playing), 80000, falling)
+
+    def test_the_gull_roosts_at_night_and_in_bad_weather(self):
+        for (edition, _, _), out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                gull = next((l for l in theme["layers"] if l["id"] == "gull"), None)
+                self.assertEqual(gull is None, edition == "christmas", "it always snows at Christmas")
+                if gull:
+                    self.assertIn({"source": "wx.day", "in": [[1, 1]], "missing": True}, rules(gull))
+                    y = gull["bind"]["y"]
+                    self.assertEqual((y["source"], y["input"]), ("wx.code", [2, 3]))
+                    self.assertLessEqual(y["output"][1] + gull["height"], 0, "off-screen when overcast")
+
+    def test_the_foam_is_not_redrawn_with_the_castaway(self):
+        for _, out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                by_id = {l["id"]: l for l in theme["layers"]}
+                for who in ("daytime", "sleeper"):
+                    self.assertLessEqual(by_id[who]["y"] + by_id[who]["height"], by_id["foam"]["y"])
+
     def test_layer_order(self):
         """Sky under the island, the castaway over it, the text on top."""
         for _, out, _, theme in self.each():
             with self.subTest(variant=out.name):
                 order = [l["id"] for l in theme["layers"]]
                 pos = order.index
-                self.assertLess(pos("sky-day"), pos("island-day"))
-                self.assertLess(pos("island-day"), pos("morning"))
+                self.assertLess(pos("sky-day"), pos("palm-day"))
+                self.assertLess(pos("palm-day"), pos("morning"))
                 self.assertLess(pos("snow"), pos("time-sh"))
                 self.assertEqual(order[-2:], ["temp-sh", "temp"])
+
+
+class ForcedWeather(unittest.TestCase):
+    """--force-weather test builds."""
+
+    # The weather layers each one shows by day and by night, in the everyday theme.
+    SHOWS = {
+        "clear": {"gull", "sky-day", "sky-night", "moon"},
+        "cloudy": {"gull", "sky-day", "sky-night", "moon", "cloud"},
+        "overcast": {"sky-overcast", "sky-night-overcast", "cloud-dark"},
+        "fog": {"sky-overcast", "sky-night-overcast", "cloud-dark"},
+        "rain": {"sky-overcast", "sky-night-overcast", "cloud-dark", "rain"},
+        "snow": {"sky-overcast", "sky-night-overcast", "cloud-dark", "snow"},
+        "wind": {"gull", "sky-day", "sky-night", "moon", "cloud", "wind"},
+        "storm": {"sky-overcast", "sky-night-overcast", "cloud-dark", "rain", "wind"},
+        "blizzard": {"sky-overcast", "sky-night-overcast", "cloud-dark", "snow", "wind"},
+    }
+
+    def build(self, edition, weather):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            return json.loads((mt.build(edition, dest=tmp, weather=weather) / "theme.json").read_text())
+
+    def test_shows_only_that_weather_without_the_feed(self):
+        self.assertEqual(set(self.SHOWS), set(mt.FORCED_WEATHER))
+        every = set().union(*self.SHOWS.values())
+        for weather, expected in self.SHOWS.items():
+            with self.subTest(weather=weather):
+                theme = self.build(None, weather)
+                by_id = {l["id"]: l for l in theme["layers"]}
+                self.assertEqual(every & set(by_id), expected)
+                self.assertFalse([i for i in by_id if i.endswith("-fb")])
+                sources = {r["source"] for l in theme["layers"] for r in rules(l)}
+                sources |= {b["source"] for l in theme["layers"] if l["id"] != "temp"
+                            for b in l.get("bind", {}).values()}
+                self.assertFalse([s for s in sources if s.startswith("wx.")])
+                for name in ("rain", "snow", "wind"):
+                    self.assertFalse(rules(by_id.get(name, {})), f"{name} always shows")
+                self.assertEqual(rules(by_id["palm-night"]), [{"source": "time.hour", "in": [[0, 6], [19, 23]]}])
+                self.assertEqual(rules(by_id["palm-day"]),
+                                 [{"source": "time.hour", "in": [[7, 18]], "missing": True}])
+
+    def test_installs_beside_the_real_theme(self):
+        ids = {self.build(e, w)["theme"]["id"] for e in (None, "christmas") for w in ("rain", "snow")}
+        self.assertEqual(len(ids), 4)
+        self.assertFalse(ids & {v[0] for v in mt.EDITIONS.values()})
+        longest = max((v[0] for v in mt.EDITIONS.values()), key=len) + "-test-" + max(mt.FORCED_WEATHER, key=len)
+        self.assertTrue(ID_RE.match(longest), longest)
 
 
 if __name__ == "__main__":

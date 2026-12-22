@@ -25,6 +25,7 @@ for `theme.json`. CI downloads it to `tools/stheme.py` (gitignored), pinned by c
 python3 make_theme.py                      # everyday theme, °C 12h -> sources/island-time/
 python3 make_theme.py --edition christmas  # one edition -> sources/island-time-christmas/
 python3 make_theme.py --units f --clock 24 # one variant -> sources/island-time-f-24h/
+python3 make_theme.py --force-weather rain # test build that always rains -> sources/island-time-test-rain/
 python3 make_theme.py --all                # every edition × variant (32 folders)
 
 python3 -m unittest discover -s tests -v   # all tests (builds every variant into a temp dir, ~2 s)
@@ -51,7 +52,7 @@ Release, and the job fails unless the tag equals `VERSION` in `make_theme.py`, s
 hand; update both, and add a `preview-<edition>.gif`, when adding one.
 
 The firmware limits the tests enforce (40 layers, 36 show rules, 16 KiB manifest) are close:
-the busiest variant (Halloween) uses 38 layers and 31 rules. The 24-hour variants have 2 fewer
+the busiest variant (Halloween) uses 37 layers, and the Fourth of July all 36 rules. The 24-hour variants have 2 fewer
 layers (no AM/PM text and shadow).
 
 **Repaint cost is the real constraint on the device.** Each frame change of an animation
@@ -59,7 +60,11 @@ recomposites its whole rectangle through every layer under it, and the TV visibl
 rectangle line by line (a 240×160 snow curtain looked like a 90s image download). Keep animations
 small (`MAX_ANIMATION_AREA` in the tests, about a quarter of the screen) and don't stack
 full-screen images that cover each other. `stheme.py preview` does not show this; only the TV
-does. To try a build on a TV: `stheme.py install … --replace --activate`. The TV refuses to
+does. The cost is rows × pictures: the firmware makes three storage reads per row for every picture
+under a change, even a covered or transparent one, and width matters little. So the island is part
+of the sky pictures (only the palm top is a layer, for things that pass behind it), one sky is shown
+at a time (offline at night is the exception: no show rules left), and boxes are kept short. Changed
+rectangles that overlap are repainted as one, so the foam must not touch the castaway's box. Keep what plays together under about 80,000 pixels/s (width × height × fps). To try a build on a TV: `stheme.py install … --replace --activate`. The TV refuses to
 replace the theme it is showing, so activate another theme first.
 
 ## Architecture of make_theme.py
@@ -76,7 +81,8 @@ replace the theme it is showing, so activate another theme first.
   `frame` binding on `time.minute` using `stops` with `group: 8`. Schedules are `MORNING`,
   `DAYTIME`, `EVENING` (max 16 stops each; each keeps the :30 ship/wave). Sleeping is a separate
   `sleep` animation. Adding an activity: new `frames_*()`, a new constant, an `ACTIVITIES` entry.
-- **Timed events without extra logic**: ship and gull move via `x` bound to `time.second` and
+- **Timed events without extra logic** (`when_overcast()` parks the gull and the dark cloud by
+  weather code, through `y`, to save show rules): ship and gull move via `x` bound to `time.second` and
   appear via `show` on `time.minute`; the drifting clouds bind `x` to `time.minute`. Date-only
   events (New Year fireworks, cropped to the sky the bursts use) use `on_days()`, which parks the
   layer off-screen through clamped `x`/`y` bindings on `time.day`, saving show rules.
@@ -106,5 +112,9 @@ replace the theme it is showing, so activate another theme first.
   in `sources/<id>[-f][-24h]/`. Variants keep the edition's theme id (installing one replaces
   another) and get a name suffix like `(F, 24h)`. °F adds `&temperature_unit=fahrenheit` to the
   Open-Meteo URL and uses °F colour stops; 24h uses `{HH}` and drops the AM/PM layers.
+- **Forced-weather test builds** (`--force-weather`, `FORCED_WEATHER`, `force_weather()`): for
+  trying weather on a TV without waiting for it. The `wx.code`/`wx.wind` rules are resolved at
+  build time and `wx.day` becomes the clock, so they need no weather feed. They get their own
+  theme id (`…-test-rain`), work with any edition or variant, and are never part of `--all`.
 - `theme.json` is written one layer per line on purpose: it must stay under the firmware's
   16 KiB limit, which fully indented JSON would exceed.
