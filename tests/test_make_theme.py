@@ -55,6 +55,19 @@ class Art(unittest.TestCase):
                 for fr in frames:
                     self.assertEqual(fr.size, (120, 120), "overlays are full-scene, half-res")
 
+    def test_rain_loops_without_a_jump(self):
+        """Every step, the last frame back to the first included, moves the drops alike."""
+        frames = [f.getchannel("A").load() for f in mt.rain_frames()]
+        dy = mt.PRECIP_H // mt.RAIN_FRAMES
+        for f, cur in enumerate(frames):
+            nxt = frames[(f + 1) % len(frames)]
+            # Pixels that stay on screen and above the faded rows in the next frame.
+            drops = [(x, y) for y in range(mt.PRECIP_H - mt.PRECIP_FADE - dy)
+                     for x in range(2, 120) if cur[x, y]]
+            with self.subTest(frame=f):
+                self.assertTrue(drops)
+                self.assertEqual([(x, y) for (x, y) in drops if not nxt[x - 2, y + dy]], [])
+
 
 class Schedules(unittest.TestCase):
     def test_schedules(self):
