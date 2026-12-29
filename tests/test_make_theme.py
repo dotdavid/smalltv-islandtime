@@ -38,8 +38,9 @@ MAX_ANIMATION_AREA = 240 * 64
 
 class Art(unittest.TestCase):
     def test_every_activity_has_a_group_of_frames_of_the_box_size(self):
-        self.assertEqual(sorted(mt.ACTIVITIES), list(range(len(mt.ACTIVITIES))))
-        for g, fn in mt.ACTIVITIES.items():
+        every = {**mt.ACTIVITIES, **mt.EXTRA_ACTIVITIES}
+        self.assertEqual(sorted(every), list(range(len(every))))
+        for g, fn in every.items():
             frames = fn()
             with self.subTest(activity=fn.__name__):
                 self.assertEqual(len(frames), mt.GROUP, "the frame binding plays groups of this size")
@@ -48,7 +49,8 @@ class Art(unittest.TestCase):
 
     def test_the_castaway_box_is_no_bigger_than_his_art(self):
         """Every change of frame repaints the whole box, empty space included."""
-        boxes = [fr.getbbox() for fn in (*mt.ACTIVITIES.values(), mt.frames_sleep) for fr in fn()]
+        boxes = [fr.getbbox() for fn in (*mt.ACTIVITIES.values(), *mt.EXTRA_ACTIVITIES.values(),
+                                                    mt.frames_sleep) for fr in fn()]
         used = tuple(f(b[i] for b in boxes) for i, f in enumerate((min, min, max, max)))
         self.assertEqual(used, (0, 0, mt.BOX[2], mt.BOX[3]))
 
@@ -91,7 +93,7 @@ class Art(unittest.TestCase):
 
 class Schedules(unittest.TestCase):
     def test_schedules(self):
-        for name in ("MORNING", "DAYTIME", "LUNCH", "AFTERNOON", "EVENING", "PARTY"):
+        for name in ("MORNING", "DAYTIME", "WINDY", "LUNCH", "AFTERNOON", "EVENING", "PARTY"):
             stops = getattr(mt, name)
             ats = [s["at"] for s in stops]
             with self.subTest(schedule=name):
@@ -99,7 +101,8 @@ class Schedules(unittest.TestCase):
                 self.assertEqual(ats[0], 0, "starts on the hour")
                 self.assertEqual(ats, sorted(set(ats)), "minutes rise and do not repeat")
                 self.assertTrue(all(0 <= a <= 59 for a in ats))
-                self.assertTrue(all(s["frame"] in mt.ACTIVITIES for s in stops))
+                self.assertTrue(all(s["frame"] in mt.ACTIVITIES or name == "WINDY" and s["frame"] in mt.EXTRA_ACTIVITIES
+                                    for s in stops))
                 self.assertIn({"at": 30, "frame": mt.WAVE}, stops, "he waves at the :30 ship")
                 self.assertIn({"at": 31, "frame": mt.STARS if name in ("EVENING", "PARTY") else mt.FISH}, stops,
                               "and stops waving when it has gone")
@@ -257,26 +260,30 @@ class BuiltThemes(unittest.TestCase):
                 self.assertEqual("newyear-fireworks" in ids, edition == "newyear")
 
     def test_one_castaway_at_every_hour(self):
-        """Lunch and the afternoon are parked off-screen by their bindings, the others are hidden by rules."""
-        def position(layer, prop, hour):
+        """Most are parked off-screen by their bindings, some are hidden by rules. In the everyday
+        theme the wind picks between two of them."""
+        def position(layer, prop, hour, wind):
             b = layer.get("bind", {}).get(prop)
-            if b is None or hour is None:
+            value = wind if b and b["source"] == "wx.wind" else hour
+            if b is None or value is None:
                 return layer[prop]
             (i0, i1), (o0, o1) = b["input"], b["output"]
-            return o0 + (o1 - o0) * (min(max(hour, i0), i1) - i0) // (i1 - i0)
+            return o0 + (o1 - o0) * (min(max(value, i0), i1) - i0) // (i1 - i0)
         for (edition, _, _), out, _, theme in self.each():
-            who = [l for l in theme["layers"] if l["id"] in ("morning", "daytime", "lunch", "afternoon", "evening", "late",
+            who = [l for l in theme["layers"] if l["id"] in ("morning", "daytime", "windy", "lunch", "afternoon", "evening", "late",
                                                             "sleeper")]
-            for hour in (None, *range(24)):
-                with self.subTest(variant=out.name, hour=hour):
+            for hour, wind in ((h, w) for h in (None, *range(24)) for w in (None, 5, mt.WIND_KMH - 1, mt.WIND_KMH, 80)):
+                with self.subTest(variant=out.name, hour=hour, wind=wind):
                     seen = [l["id"] for l in who
                             if all(r.get("missing", False) if hour is None else
                                    any(a <= hour <= b for a, b in r["in"]) for r in rules(l))
-                            and -l["width"] < position(l, "x", hour) < 240
-                            and -l["height"] < position(l, "y", hour) < 240]
+                            and -l["width"] < position(l, "x", hour, wind) < 240
+                            and -l["height"] < position(l, "y", hour, wind) < 240]
                     expected = ("daytime" if hour is None else "sleeper" if hour < 7 or hour > 21 else
                                 "morning" if hour < 11 else "lunch" if hour == 12 else
                                 "daytime" if hour < 15 else "afternoon" if hour < 17 else "evening")
+                    if edition is None and expected == "daytime" and (wind or 0) >= mt.WIND_KMH:
+                        expected = "windy"
                     if edition == "newyear" and hour in (20, 21, 22, 23, 0):
                         expected = "late"             # he stays up until 1 AM
                     elif edition in ("july4", "anniversary") and hour in (20, 21):
@@ -422,6 +429,23 @@ class BuiltThemes(unittest.TestCase):
                                       for (bx, by, bw, bh, _) in boxes.values())
             with self.subTest(edition=edition):
                 self.assertLessEqual(load, 600)
+
+    def test_the_everyday_theme_has_the_surprises(self):
+        for (edition, _, _), out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                by_id = {l["id"]: l for l in theme["layers"]}
+                for id_ in ("windy", "pirates", "whale"):
+                    self.assertEqual(id_ in by_id, edition is None)
+                if edition is None:
+                    ship, pirates = by_id["ship"], by_id["pirates"]
+                    self.assertEqual(ship["bind"], pirates["bind"], "they sail as one")
+                    with Image.open(out / ship["source"]) as a, Image.open(out / pirates["source"]) as b:
+                        alpha = b.getchannel("A").crop((0, ship["y"] - pirates["y"], a.width, b.height))
+                        self.assertEqual(alpha.size, a.size)
+                        for under, over in zip(a.getchannel("A").getdata(), alpha.getdata()):
+                            self.assertTrue(over or not under, "the ship must not show behind the pirates")
+                    self.assertGreaterEqual(by_id["whale"]["bind"]["x"]["output"][1],
+                                            by_id["daytime"]["x"] + by_id["daytime"]["width"])
 
     def test_layer_order(self):
         """Sky under the island, the castaway over it, the text on top."""

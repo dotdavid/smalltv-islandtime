@@ -125,9 +125,16 @@ than taking up another of the TV's 16 slots. Each file is 120–130 KB. They're 
 [latest release](https://github.com/dotdavid/smalltv-islandtime/releases/latest).
 
 <details>
-<summary>And a surprise on certain dates (spoiler)</summary>
+<summary>And a few surprises (spoilers)</summary>
 
-Every Friday the 13th, a shark fin circles the island.
+| When | What happens |
+|---|---|
+| Every Friday the 13th | A shark fin circles the island |
+| 3:33 PM, every day | A whale comes up beside him while he's fishing |
+| 19 September, at half past | It's Talk Like a Pirate Day, and that isn't the usual ship |
+| Kite time, when the wind is 30 km/h or more | He tries anyway. Look out for it between 11 AM and noon, and from 1 to 3 PM |
+
+The shark is in every theme. The others are only in the everyday one, as the editions have no room left.
 
 </details>
 
@@ -215,9 +222,9 @@ Easy things to change:
   With few colours and lots of transparency, a theme is about 125 KB.
 - **His activities** live in one 180-frame animation: 30 activities of 6 frames each.
   Five layers share it, one each for the morning, the daytime, lunch, the afternoon and the
-  evening. A `show` rule on `time.hour` picks the layer (lunch and the afternoon, to save
-  rules, are parked off-screen by their `x` and `y` instead), and a `frame` binding on `time.minute` picks the
-  activity from that layer's schedule. Sharing one animation means more activities cost
+  evening. A `show` rule on `time.hour` picks the layer (all but the daytime, to save
+  rules, are parked off-screen by their `x` and `y` instead), and a `frame` binding on
+  `time.minute` picks the activity from that layer's schedule. Sharing one animation means more activities cost
   no extra layers. Every frame is a file, though, and a package holds 256.
 - **The raft** is an 8-frame animation that never plays: a `frame` binding on `time.day` picks
   the stage it has reached.
