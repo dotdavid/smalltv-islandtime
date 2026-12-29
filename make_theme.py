@@ -1145,8 +1145,9 @@ def frames_pelican():
     for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
-        spr = STAND_NOARM if f < 3 else STAND if f < 5 else WAVE_A
-        sx, sy = bx(56), stand_y(spr) - (2 if f == 5 else 0)
+        robbed = f in (3, 4)                          # the moment it is out of his hand
+        spr = STAND_NOARM if f < 3 else WAVE_A if robbed else STAND
+        sx, sy = bx(56), stand_y(spr) - (2 if f == 3 else 0)
         blit(img, spr, sx, sy)
         if f < 3:                                     # held up for all to see
             d.line([(sx + 6, sy + 5), (sx + 9, sy + 1)], fill=P["S"])
@@ -1157,7 +1158,7 @@ def frames_pelican():
             if f in (2, 3, 4):                        # in its bill now
                 draw_fish(d, x - 1, y + 5)
             sprite(d, PELICAN_A if f % 2 else PELICAN_B, x, y, colors)
-        if f == 5:
+        if robbed:
             blit(img, BANG, sx + 11, sy - 1)
         out.append(img)
     return out
