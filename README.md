@@ -23,9 +23,9 @@ Half past every hour a ship sails along the horizon. He jumps and waves. It does
 <td width="33%" valign="top"><img src="preview-morning.gif" alt="Morning" width="100%"/><br/>
 <b>Morning</b> (7–11 AM)<br/><sub>Stretching and yawning, cracking a coconut for breakfast, scratching another day onto his tally stone</sub></td>
 <td width="33%" valign="top"><img src="preview-raft.gif" alt="Afternoon" width="100%"/><br/>
-<b>Daytime</b> (11 AM–5 PM)<br/><sub>Fishing, building a raft he never finishes, a sandcastle, juggling coconuts, and shaking the palm until a coconut lands on his head</sub></td>
+<b>Daytime</b> (11 AM–5 PM)<br/><sub>Fishing, building a raft he never finishes, a sandcastle, juggling coconuts, and shaking the palm until a coconut lands on his head. A crab nips his toe, and he throws a message in a bottle out to sea</sub></td>
 <td width="33%" valign="top"><img src="preview-evening.gif" alt="Evening" width="100%"/><br/>
-<b>Evening</b> (5–10 PM)<br/><sub>A campfire, a fish roasting on a stick, lying back and pointing out the stars</sub></td>
+<b>Evening</b> (5–10 PM)<br/><sub>A campfire, a fish roasting on a stick, a tune on the ukulele, lying back and pointing out the stars</sub></td>
 </tr>
 <tr>
 <td valign="top"><img src="preview-night.gif" alt="Night" width="100%"/><br/>
@@ -38,7 +38,8 @@ Half past every hour a ship sails along the horizon. He jumps and waves. It does
 <tr>
 <td valign="top"><img src="preview-coconut.gif" alt="Coconut" width="100%"/><br/>
 <b>Every five minutes</b><br/><sub>A seagull flies over, by day and in fair weather. And at :20 and :50, coconut o'clock.</sub></td>
-<td></td>
+<td valign="top"><img src="preview-lunch.gif" alt="Lunch" width="100%"/><br/>
+<b>Lunch</b> (noon–1 PM)<br/><sub>A grilled fish, eaten down to the bones, and a coconut with a straw and a paper umbrella</sub></td>
 <td></td>
 </tr>
 </table>
@@ -46,7 +47,10 @@ Half past every hour a ship sails along the horizon. He jumps and waves. It does
 The sky changes at the real sunset. On screen: 12-hour time with AM/PM, the date,
 and the temperature, which shifts from blue when it's cold to orange when it's hot.
 
-## Holiday editions
+If the weather stops arriving, a crossed-out Wi-Fi icon appears under the temperature after about
+35 minutes. Usually that means the TV has lost its Wi-Fi; the temperature shown is then an old one.
+
+## Holiday and special-day editions
 
 The same island, dressed up, in separate files. Install the ones you like next to the
 everyday theme, and pick one under **Display → Theme clocks** when you're in the mood.
@@ -71,8 +75,10 @@ everyday theme, and pick one under **Display → Theme clocks** when you're in t
 <tr>
 <td valign="top"><img src="preview-july4.gif" alt="Fourth of July edition" width="100%"/><br/>
 <a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-july4.stheme"><b>Fourth of July</b></a><br/><sub>A flag waving on the island, fireworks after 8 PM, and a blue hat</sub></td>
-<td></td>
-<td></td>
+<td valign="top"><img src="preview-birthday.gif" alt="Birthday edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-birthday.stheme"><b>Birthday</b></a><br/><sub>A cake with flickering candles, balloons, bunting, a present, and a party-coloured hat</sub></td>
+<td valign="top"><img src="preview-anniversary.gif" alt="Anniversary edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-anniversary.stheme"><b>Anniversary</b></a><br/><sub>For any anniversary: champagne on ice with the cork popping, two glasses, gold bunting, fireworks after 8 PM, and a white hat with a gold band</sub></td>
 </tr>
 </table>
 
@@ -89,7 +95,7 @@ The links above are °C with a 12-hour clock. Add `-f` to the file name for °F,
 
 So `island-time-easter-f-24h.stheme` is the Easter edition in °F with a 24-hour clock.
 The variants of one theme share its theme id, so installing one replaces another rather
-than taking up another of the TV's 16 slots. Each file is 105–115 KB. They're all in the
+than taking up another of the TV's 16 slots. Each file is 100–110 KB. They're all in the
 [latest release](https://github.com/dotdavid/smalltv-islandtime/releases/latest).
 
 <details>
@@ -154,8 +160,8 @@ python3 stheme.py preview island-time.stheme preview --time 2026-09-23T11:30:20 
 ```
 
 `python3 make_theme.py` on its own builds only the everyday theme (°C, 12-hour).
-`--edition christmas` (or `halloween`, `valentine`, `stpatricks`, `easter`, `lunar`, `july4`)
-picks an edition, and `--units f` and `--clock 24` pick a variant.
+`--edition christmas` (or `halloween`, `valentine`, `stpatricks`, `easter`, `lunar`, `july4`,
+`birthday`, `anniversary`) picks an edition, and `--units f` and `--clock 24` pick a variant.
 `--force-weather rain` (or `clear`, `cloudy`, `overcast`, `fog`, `snow`, `wind`, `storm`,
 `blizzard`) makes a test build that always shows that weather and installs beside the real theme.
 
@@ -174,7 +180,7 @@ byte the same.
 
 Easy things to change:
 
-- **His schedule:** `MORNING`, `DAYTIME` and `EVENING` near the bottom of the script
+- **His schedule:** `MORNING`, `DAYTIME`, `LUNCH` and `EVENING` near the bottom of the script
   list which activity starts at which minute
 - **New activities:** add a `frames_*()` function that draws 8 frames, give it a number in
   the activity list, and add it to `ACTIVITIES`
@@ -185,9 +191,10 @@ Easy things to change:
 
 - **Pixel art** is drawn at 120×120 and doubled, then packed as spec 2 STI2 images.
   With few colours and lots of transparency, a theme is about 105 KB.
-- **His activities** live in one 104-frame animation: 13 activities of 8 frames each.
-  Three layers share it, one each for the morning, the daytime and the evening. A `show`
-  rule on `time.hour` picks the layer, and a `frame` binding on `time.minute` picks the
+- **His activities** live in one 144-frame animation: 18 activities of 8 frames each.
+  Four layers share it, one each for the morning, the daytime, lunch and the evening. A `show`
+  rule on `time.hour` picks the layer (lunch, with no rules left, is parked off-screen by its
+  `x` and `y` instead), and a `frame` binding on `time.minute` picks the
   activity from that layer's schedule. Sharing one animation means more activities cost
   no extra layers.
 - **The ship and the gull** have their `x` bound to `time.second`, and `show` rules on

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 "Island Time": a pixel-art castaway theme clock for the GeekMagic SmallTV running
 [smalltv-mod](https://github.com/giovi321/smalltv-mod) (3.19.0+), plus holiday editions
-(christmas, halloween, valentine, stpatricks, easter, lunar, july4), each in four variants
+(christmas, halloween, valentine, stpatricks, easter, lunar, july4, birthday, anniversary), each in four variants
 (°C/°F × 12/24-hour). The whole project is one script, `make_theme.py` (Python 3 + Pillow),
 which draws every image and writes `theme.json` (theme format spec 2). Unit tests are in
 `tests/`; `stheme.py validate` is the authority on the format itself.
@@ -26,7 +26,7 @@ python3 make_theme.py                      # everyday theme, °C 12h -> sources/
 python3 make_theme.py --edition christmas  # one edition -> sources/island-time-christmas/
 python3 make_theme.py --units f --clock 24 # one variant -> sources/island-time-f-24h/
 python3 make_theme.py --force-weather rain # test build that always rains -> sources/island-time-test-rain/
-python3 make_theme.py --all                # every edition × variant (32 folders)
+python3 make_theme.py --all                # every edition × variant (40 folders)
 
 python3 -m unittest discover -s tests -v   # all tests (builds every variant into a temp dir, ~2 s)
 python3 -m unittest tests.test_make_theme.BuiltThemes.test_units   # one test
@@ -52,7 +52,8 @@ Release, and the job fails unless the tag equals `VERSION` in `make_theme.py`, s
 hand; update both, and add a `preview-<edition>.gif`, when adding one.
 
 The firmware limits the tests enforce (40 layers, 36 show rules, 16 KiB manifest) are close:
-the busiest variant (Halloween) uses 37 layers, and the Fourth of July all 36 rules. The 24-hour variants have 2 fewer
+the busiest variant (Halloween) uses 39 layers, and every edition but Christmas all 36 rules, so a
+new timed layer has to be parked by a binding (`in_hours()`, `on_days()`). The 24-hour variants have 2 fewer
 layers (no AM/PM text and shadow).
 
 **Repaint cost is the real constraint on the device.** Each frame change of an animation
@@ -76,10 +77,11 @@ replace the theme it is showing, so activate another theme first.
   screen resolution (`double=False`).
 - **Activities**: each `frames_*()` returns exactly 8 frames. `ACTIVITIES` maps the index
   constants `FISH, WALK, WAVE, …` to them, and they are concatenated in index order into one
-  `castaway` animation (13 activities × 8 = 104 frames). Three layers
-  (morning/daytime/evening) share that animation, each with a `show` rule on `time.hour` and a
+  `castaway` animation (18 activities × 8 = 144 frames; the format allows 240). Four layers
+  (morning/daytime/lunch/evening) share that animation, each with a `show` rule on `time.hour` (lunch is
+  parked off-screen by `in_hours()` instead, for no rule) and a
   `frame` binding on `time.minute` using `stops` with `group: 8`. Schedules are `MORNING`,
-  `DAYTIME`, `EVENING` (max 16 stops each; each keeps the :30 ship/wave). Sleeping is a separate
+  `DAYTIME`, `LUNCH`, `EVENING` (max 16 stops each; each keeps the :30 ship/wave). Sleeping is a separate
   `sleep` animation. Adding an activity: new `frames_*()`, a new constant, an `ACTIVITIES` entry.
 - **Timed events without extra logic** (`when_overcast()` parks the gull and the dark cloud by
   weather code, through `y`, to save show rules): ship and gull move via `x` bound to `time.second` and
@@ -96,6 +98,9 @@ replace the theme it is showing, so activate another theme first.
   `WIND_KMH`; wind stays in km/h in every variant since it is never displayed. Every day/night layer has a `-fb` twin keyed on `time.hour` that only
   shows when `wx.day` is missing, so the theme looks right offline. The daytime castaway layer
   has `missing: True` so something shows before the clock is set.
+- **Offline icon** (`offline_icon()`, `STALE_MIN`): themes cannot read the Wi-Fi state, so it goes by
+  `wx.age` (minutes since the last good fetch), in a show rule: the firmware takes `.age` in bindings too, but
+  `stheme.py` refuses it there. Forced-weather builds leave it out.
 - **Layer order is draw order** in the `layers` list (sky → celestial → ship/gull → island →
   edition overlay → shark → castaway → rain/snow/wind → text). Text layers come in pairs with a
   `-sh` drop shadow via `text()`.
@@ -105,8 +110,8 @@ replace the theme it is showing, so activate another theme first.
   (`<edition>-still`) plus small animations of only the changing bands (`<edition>`,
   `<edition>-2`, …). They are drawn under the castaway and are not darkened at night. `build()`
   swaps `P["Y"]`/`P["y"]` for the hat and has a few `if edition == ...` branches (Christmas uses
-  the overcast sky as its only day sky and snows always; July 4th adds an evening fireworks
-  layer). Each edition has its
+  the overcast sky as its only day sky and snows always; July 4th and Anniversary add an evening
+  fireworks layer). Each edition has its
   own theme id so they install side by side. Keep overlay art clear of where he stands and of
   the campfire (`FIRE_X`) and fishing line on the right of the island.
 - **Variants** (`build(edition, units, clock, dest)`, `UNITS`, `CLOCKS`, `variant_name()`): the
