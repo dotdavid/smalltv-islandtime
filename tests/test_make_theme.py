@@ -78,7 +78,7 @@ class Art(unittest.TestCase):
 
 class Schedules(unittest.TestCase):
     def test_schedules(self):
-        for name in ("MORNING", "DAYTIME", "EVENING"):
+        for name in ("MORNING", "DAYTIME", "LUNCH", "EVENING"):
             stops = getattr(mt, name)
             ats = [s["at"] for s in stops]
             with self.subTest(schedule=name):
@@ -222,6 +222,29 @@ class BuiltThemes(unittest.TestCase):
                 for other in mt.EDITION_ART:
                     self.assertEqual(other in ids, other == edition)
                 self.assertEqual("july4-fireworks" in ids, edition == "july4")
+                self.assertEqual("anniversary-fireworks" in ids, edition == "anniversary")
+
+    def test_one_castaway_at_every_hour(self):
+        """Lunch is parked off-screen by its bindings, the others are hidden by rules."""
+        def position(layer, prop, hour):
+            b = layer.get("bind", {}).get(prop)
+            if b is None or hour is None:
+                return layer[prop]
+            (i0, i1), (o0, o1) = b["input"], b["output"]
+            return o0 + (o1 - o0) * (min(max(hour, i0), i1) - i0) // (i1 - i0)
+        for _, out, _, theme in self.each():
+            who = [l for l in theme["layers"] if l["id"] in ("morning", "daytime", "lunch", "evening", "sleeper")]
+            for hour in (None, *range(24)):
+                with self.subTest(variant=out.name, hour=hour):
+                    seen = [l["id"] for l in who
+                            if all(r.get("missing", False) if hour is None else
+                                   any(a <= hour <= b for a, b in r["in"]) for r in rules(l))
+                            and -l["width"] < position(l, "x", hour) < 240
+                            and -l["height"] < position(l, "y", hour) < 240]
+                    expected = ("daytime" if hour is None else "sleeper" if hour < 7 or hour > 21 else
+                                "morning" if hour < 11 else "lunch" if hour == 12 else
+                                "daytime" if hour < 17 else "evening")
+                    self.assertEqual(seen, [expected])
 
     def test_animations_are_small(self):
         for _, out, _, theme in self.each():
@@ -299,6 +322,15 @@ class BuiltThemes(unittest.TestCase):
                     y = gull["bind"]["y"]
                     self.assertEqual((y["source"], y["input"]), ("wx.code", [2, 3]))
                     self.assertLessEqual(y["output"][1] + gull["height"], 0, "off-screen when overcast")
+
+    def test_offline_icon(self):
+        """Shows once two weather fetches in a row have been missed, not before the first one."""
+        self.assertGreater(mt.STALE_MIN * 60, 2 * 900)
+        for _, out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                self.assertEqual(theme["data"][0]["interval"], 900)
+                icon = next(l for l in theme["layers"] if l["id"] == "offline")
+                self.assertEqual(rules(icon), [{"source": "wx.age", "in": [[mt.STALE_MIN, None]]}])
 
     def test_the_foam_is_not_redrawn_with_the_castaway(self):
         for _, out, _, theme in self.each():
