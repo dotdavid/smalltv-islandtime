@@ -53,7 +53,7 @@ Release, and the job fails unless the tag equals `VERSION` in `make_theme.py`, s
 hand; update both, and add a `preview-<edition>.gif`, when adding one.
 
 The firmware limits the tests enforce (40 layers, 36 show rules, 16 KiB manifest) are close:
-New Year uses 39 layers and 34 of the 36 rules, so a
+New Year uses 39 layers and the everyday theme 35 of the 36 rules, so a
 new timed layer has to be parked by a binding (`in_hours()`). The 24-hour variants have 2 fewer
 layers (no AM/PM text and shadow). **A package holds 256 files and every animation frame is one**: Halloween
 is at 255, so a new activity means dropping one, or frames elsewhere.
@@ -83,12 +83,15 @@ replace the theme it is showing, so activate another theme first.
 - **Activities**: each `frames_*()` returns exactly `GROUP` (6) frames. `ACTIVITIES` maps the index
   constants `FISH, WALK, WAVE, …` to them, and they are concatenated in index order into one
   `castaway` animation (30 activities × 6 = 180 frames; the 256-file package is the limit). Five layers
-  (morning/daytime/lunch/afternoon/evening) share that animation, each with a `show` rule on `time.hour` (lunch and
-  afternoon are parked off-screen by `parked_castaway()` instead, for no rule) and a
+  (morning/daytime/lunch/afternoon/evening) share that animation, each with a `show` rule on `time.hour` (all but
+  daytime are parked off-screen by `parked_castaway()` instead, for no rule) and a
   `frame` binding on `time.minute` using `stops` with `group: GROUP`. Schedules are `MORNING`,
   `DAYTIME`, `LUNCH`, `AFTERNOON`, `EVENING` (max 16 stops each; each keeps the :30 ship/wave). Sleeping is a separate
   `sleep` animation. Adding an activity: new `frames_*()`, a new constant, an `ACTIVITIES` entry,
   and a place in a schedule.
+- **Surprises** only in the everyday theme (`eggs` in `build()`), as the editions have no files to spare: on windy days
+  (`WIND_KMH`) the `windy` layer replaces `daytime`, through `y` bindings on `wx.wind`, and plays `KITE_LOST` from
+  `EXTRA_ACTIVITIES`; `pirates` sails exactly over the ship on 19 September; `whale` surfaces at 3:33 PM.
 - **The raft** (`raft_frames()`, `RAFT_DAYS`): moored left of the island, it grows with the day of the month, by a
   `frame` binding on `time.day` without `group`, so it never plays and costs no repaints. The hammering
   activity shows only a plank, so it fits every stage.

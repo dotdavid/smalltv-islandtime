@@ -1164,10 +1164,18 @@ def frames_pelican():
     return out
 
 
+def draw_kite(d, kx, ky, f):
+    red, yellow, tail = (238, 70, 80), (255, 214, 80), (255, 255, 255)
+    for j, w in enumerate((0, 1, 2, 3, 2, 1, 1, 0)):
+        d.line([(kx - w, ky - 3 + j), (kx, ky - 3 + j)], fill=red)
+        d.line([(kx, ky - 3 + j), (kx + w, ky - 3 + j)], fill=yellow)
+    for k in range(4):                                                        # a tail that wriggles
+        d.point((kx + 1 + k + (f + k) % 2, ky + 5 + k), fill=tail if k % 2 else red)
+
+
 def frames_kite():
     """Daytime: flying a kite made of a spare shirt."""
     out = []
-    red, yellow, tail = (238, 70, 80), (255, 214, 80), (255, 255, 255)
     drift = [(0, 0), (1, 1), (2, 2), (3, 1), (2, 0), (1, 0)]
     for f in range(GROUP):
         img = box_img()
@@ -1179,11 +1187,41 @@ def frames_kite():
         kx, ky = bx(78) + drift[f][0], by(62) + drift[f][1]
         mid = ((hand[0] + kx) // 2, (hand[1] + ky) // 2 + 2)                  # the string sags
         d.line([hand, mid, (kx, ky)], fill=(236, 236, 236))
-        for j, w in enumerate((0, 1, 2, 3, 2, 1, 1, 0)):
-            d.line([(kx - w, ky - 3 + j), (kx, ky - 3 + j)], fill=red)
-            d.line([(kx, ky - 3 + j), (kx + w, ky - 3 + j)], fill=yellow)
-        for k in range(4):                                                    # a tail that wriggles
-            d.point((kx + 1 + k + (f + k) % 2, ky + 5 + k), fill=tail if k % 2 else red)
+        draw_kite(d, kx, ky, f)
+        out.append(img)
+    return out
+
+
+def frames_kite_lost():
+    """Easter egg, on windy days: the kite pulls, the string snaps, and that was a good shirt."""
+    out = []
+    string, gust = (236, 236, 236), (214, 236, 250)
+    kites = [(74, 65), (77, 64), (81, 63), (86, 62), None, None]
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        for k, (x, y, w) in enumerate([(50, 63, 9), (63, 70, 11), (72, 77, 8)]):     # the wind
+            if f < 5:
+                x = bx(x + (f * 5 + k * 3) % 12)
+                d.line([(x, by(y)), (x + w, by(y))], fill=gust)
+        lost = f in (2, 3)
+        spr = STAND_NOARM if not lost else WAVE_A
+        sx, sy = bx(54) + (2 if f == 1 else 0), stand_y(spr) - (3 if f == 1 else 0)   # nearly takes him too
+        blit(img, spr, sx, sy)
+        hand = (sx + 8, sy + (2 if f < 2 else 7))
+        if not lost:
+            d.line([(sx + 6, sy + 5), hand], fill=P["S"])
+        if kites[f]:
+            kx, ky = bx(kites[f][0]), by(kites[f][1])
+            if f < 2:
+                d.line([hand, (kx, ky)], fill=string)                                 # taut
+            else:
+                d.line([(kx, ky + 5), (kx - 4, ky + 8), (kx - 6, ky + 7)], fill=string)
+            draw_kite(d, kx, ky, f)
+        if lost:
+            blit(img, BANG, sx + 11, sy - 1)
+        elif f >= 4:                                                                  # what is left of it
+            d.line([hand, (hand[0] + 1, hand[1] + 4)], fill=string)
         out.append(img)
     return out
 
@@ -1471,6 +1509,54 @@ def ship():
     d.rectangle([7, 0, 9, 2], fill=(200, 60, 50))                       # funnel
     d.point([(5, 4), (8, 4), (11, 4)], fill=(60, 120, 200))             # portholes
     return img
+
+
+def pirate_ship():
+    """Easter egg: on 19 September (Talk Like a Pirate Day) this sails in front of the ship, so it
+    must cover every pixel of it: ship() lines up with the last ten rows."""
+    img = Image.new("RGBA", (18, 18))
+    d = ImageDraw.Draw(img)
+    hull, trim, black, bone = (84, 52, 30), (196, 150, 60), (28, 26, 34), (240, 240, 232)
+    d.line([(8, 0), (8, 11)], fill=(120, 84, 48))
+    d.rectangle([3, 3, 13, 10], fill=black)                             # the sail
+    d.rectangle([7, 4, 9, 6], fill=bone)                                # its skull
+    d.point([(7, 5), (9, 5)], fill=black)
+    d.point([(5, 7), (6, 8), (8, 8), (10, 8), (11, 7), (5, 9), (11, 9)], fill=bone)
+    d.line([(9, 0), (11, 0)], fill=(200, 40, 40))                       # pennant
+    d.line([(9, 1), (10, 1)], fill=(200, 40, 40))
+    d.rectangle([0, 9, 2, 13], fill=hull)                               # stern castle
+    d.rectangle([2, 11, 15, 13], fill=hull)
+    d.line([(16, 12), (17, 11)], fill=hull)                             # bowsprit
+    d.polygon([(0, 14), (17, 14), (15, 17), (2, 17)], fill=hull)
+    d.line([(0, 14), (17, 14)], fill=trim)
+    d.point([(5, 16), (8, 16), (11, 16)], fill=black)                   # gun ports
+    return img
+
+
+def whale_frames():
+    """Easter egg: for the minute from 3:33 PM a whale comes up, blows, and waves its tail."""
+    out = []
+    skin, belly, spray = (74, 92, 122), (170, 186, 204), (226, 244, 255)
+    for f in range(4):
+        img = Image.new("RGBA", (20, 14))
+        d = ImageDraw.Draw(img)
+        if f < 3:                                                       # its back, head to the left
+            d.chord([1, 7, 17, 19], 180, 360, fill=skin)
+            d.rectangle([0, 13, 19, 13], fill=(0, 0, 0, 0))
+            d.line([(2, 12), (7, 12)], fill=belly)
+            d.point((4, 10), fill=(20, 24, 36))
+            if f:
+                d.line([(6, 7 - f * 2), (6, 6)], fill=spray)
+                d.point([(5, 7 - f * 2), (7, 7 - f * 2), (4, 8 - f * 2), (8, 8 - f * 2)], fill=spray)
+            if f == 2:
+                d.point([(3, 6), (9, 6), (6, 1)], fill=spray)
+        else:                                                           # and down it goes
+            d.rectangle([10, 6, 12, 12], fill=skin)
+            d.polygon([(11, 7), (6, 2), (6, 4), (10, 8)], fill=skin)
+            d.polygon([(11, 7), (16, 2), (16, 4), (12, 8)], fill=skin)
+        d.line([(0, 13), (19, 13)], fill=spray)
+        out.append(img)
+    return out
 
 
 def gull_frames():
@@ -2206,6 +2292,11 @@ ACTIVITIES = {FISH: frames_fishing, WALK: frames_walk, WAVE: frames_wave, BONK: 
               PHONE: frames_phone, DANCE: frames_dance, FIREFLIES: frames_fireflies, GHOSTS: frames_ghost}
 
 
+# Only in the everyday theme: the editions have no files to spare for them.
+KITE_LOST = len(ACTIVITIES)
+EXTRA_ACTIVITIES = {KITE_LOST: frames_kite_lost}
+
+
 def schedule(*pairs):
     return [{"at": at, "frame": g} for at, g in pairs]
 
@@ -2219,9 +2310,12 @@ DAYTIME = schedule((0, FISH), (6, SNORKEL), (12, RAFT), (16, TURTLE), (20, BONK)
                    (56, WALK))
 LUNCH = schedule((0, ROAST), (8, LUNCH_FISH), (17, WALK), (20, BONK), (21, LUNCH_NUT), (30, WAVE),
                  (31, FISH), (40, LUNCH_NUT), (50, BONK), (51, LUNCH_FISH), (57, WALK))   # from noon to 1 PM
-AFTERNOON = schedule((0, KITE), (6, FISH), (10, BOOT), (15, BOTTLE), (20, BONK), (21, JUGGLE), (26, SNORKEL),
+WINDY = schedule((0, FISH), (6, KITE_LOST), (12, RAFT), (16, TURTLE), (20, BONK), (21, CASTLE), (26, CRAB),
+                 (30, WAVE), (31, FISH), (36, PELICAN), (41, PHONE), (46, RAFT), (50, BONK), (51, KITE_LOST),
+                 (56, WALK))                                 # DAYTIME when the wind is over WIND_KMH
+AFTERNOON = schedule((0, CASTLE), (6, FISH), (10, BOOT), (15, BOTTLE), (20, BONK), (21, JUGGLE), (26, SNORKEL),
                      (30, WAVE), (31, FISH), (36, PELICAN), (41, RAFT), (46, TURTLE), (50, BONK), (51, PHONE),
-                     (56, CASTLE))                                                       # from 3 to 5 PM
+                     (56, WALK))                                                       # from 3 to 5 PM
 EVENING = schedule((0, CAMPFIRE), (5, ROAST), (12, DANCE), (18, UKULELE), (24, FIREFLIES), (30, WAVE),
                    (31, STARS), (37, GHOSTS), (43, UKULELE), (48, DANCE), (52, ROAST), (56, FIREFLIES))
 
@@ -2276,10 +2370,10 @@ def force_weather(layers, weather, dark_hours):
             else:
                 show.append(rule)
         y = layer.get("bind", {}).get("y", {})
-        if y.get("source") == "wx.code":        # parked off-screen, or not, by the weather
+        if y.get("source") in forced:           # parked off-screen, or not, by the weather
             fair, bad = y["output"]
-            y = bad if code >= y["input"][1] else fair
-            visible &= y >= 0
+            y = bad if forced[y["source"]] >= y["input"][1] else fair
+            visible &= 0 <= y < 240
             layer = {**layer, "y": y, "bind": {k: v for k, v in layer["bind"].items() if k != "y"}}
         if visible:
             layer = {k: v for k, v in layer.items() if k != "show"}
@@ -2367,6 +2461,8 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None, demo=False
     save(cloud(dark=True), out / "images/cloud-dark.png")
     save(shark_fin(), out / "images/shark.png")
     save(offline_icon(), out / "images/offline.png")
+    if edition is None:
+        save(pirate_ship(), out / "images/pirates.png")
 
     def anim(name, frames, double=True):
         d = out / "animations" / name
@@ -2376,7 +2472,9 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None, demo=False
         f0 = up(frames[0]) if double else frames[0]
         return f0.size, len(frames)
 
-    acts = [fr for g in range(len(ACTIVITIES)) for fr in ACTIVITIES[g]()]
+    eggs = edition is None and not demo             # the everyday theme's surprises
+    activities = {**ACTIVITIES, **(EXTRA_ACTIVITIES if eggs else {})}
+    acts = [fr for g in range(len(activities)) for fr in activities[g]()]
     (cw, ch), n_acts = anim("castaway", acts)
     anim("sleep", frames_sleep())
     (gw, gh), _ = anim("gull", gull_frames())
@@ -2387,6 +2485,8 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None, demo=False
     foam_y = min(fr.getbbox()[1] for fr in foam)
     (fw, fh), _ = anim("foam", [fr.crop((0, foam_y, *fr.size)) for fr in foam])
     (mw, mh), _ = anim("moon", moon_frames(), double=False)
+    if eggs:
+        (whw, whh), n_whale = anim("whale", whale_frames())
     # Fireworks cropped to the sky the bursts use: a full-screen animation repaints the whole
     # screen every frame, which the TV draws visibly slowly.
     fw_frames = frames_fireworks()
@@ -2513,6 +2613,17 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None, demo=False
          "source": "images/palm-night.png",
          "show": [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]},
     ]
+    if eggs:
+        at = [l["id"] for l in layers].index("ship") + 1
+        layers[at:at] = [
+            # 19 September: pirates, in front of the usual ship
+            {"id": "pirates", "type": "image", "x": -40, "y": scr(HORIZON) - 34, "source": "images/pirates.png",
+             "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [-36, 240]}},
+             "show": [{"source": "time.month", "in": [[9, 9]]}, {"source": "time.day", "in": [[19, 19]]}, {"source": "time.minute", "in": [[30, 30]]}]},
+            # 3:33 PM: a whale, right of the castaway's box
+            {"id": "whale", "type": "animation", "x": -240, "y": 132, "width": whw, "height": whh,
+             "source": "animations/whale", "frames": n_whale, "fps": 1, "loop": True,
+             "bind": in_hours(190, 132, 15, 15), "show": [{"source": "time.minute", "in": [[33, 33]]}]}]
     if edition == "christmas":            # it always snows, so the gull always roosts
         layers = [l for l in layers if l["id"] != "gull"]
     layers += art_layers
@@ -2532,6 +2643,14 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None, demo=False
         layer["bind"].update(in_hours(layer["x"], layer["y"], first, last))
         layer["x"] = -240                 # and before the clock is set
         return layer
+    daytime = [castaway("daytime", [[11, 11], [13, 14]], DAYTIME, missing=True)]    # and before the clock is set
+    if eggs:                              # one or the other, by the wind; calm when there is no weather
+        windy = castaway("windy", [[11, 11], [13, 14]], WINDY, missing=True)
+        y = windy["y"]
+        daytime[0]["bind"]["y"] = {"source": "wx.wind", "input": [WIND_KMH - 1, WIND_KMH], "output": [y, 479]}
+        windy["bind"]["y"] = {"source": "wx.wind", "input": [WIND_KMH - 1, WIND_KMH], "output": [479, y]}
+        windy["y"] = 479
+        daytime.append(windy)
     layers += [
         {"id": "raft", "type": "animation", "x": scr(raft_box[0]), "y": scr(raft_box[1]), "width": raw,
          "height": rah, "source": "animations/raft", "frames": n_raft, "fps": 1, "loop": True,
@@ -2543,11 +2662,11 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None, demo=False
          "show": [{"source": "time.weekday", "in": [[5, 5]]}, {"source": "time.day", "in": [[13, 13]]}]},
         {"id": "foam", "type": "animation", "x": scr(ISLAND_C[0] - 30), "y": scr(ISLAND_C[1] - 9 + foam_y),
          "width": fw, "height": fh, "source": "animations/foam", "frames": 4, "fps": FOAM_FPS, "loop": True},
-        castaway("morning", [[7, 10]], MORNING),
-        castaway("daytime", [[11, 11], [13, 14]], DAYTIME, missing=True),    # also shown before the clock is set
+        parked_castaway("morning", 7, 10, MORNING),
+        *daytime,
         parked_castaway("lunch", 12, 12, LUNCH),
         parked_castaway("afternoon", 15, 16, AFTERNOON),
-        castaway("evening", [[17, 19 if fireworks else 21]], EVENING),
+        parked_castaway("evening", 17, 19 if fireworks else 21, EVENING),
         *([castaway("late", LATE_H, PARTY if party else EVENING, fps=LATE_FPS)] if fireworks else []),
         {"id": "sleeper", "type": "animation", "x": scr(BOX[0]), "y": scr(BOX[1]), "width": cw,
          "height": ch, "source": "animations/sleep", "frames": 4, "fps": 1, "loop": True,
