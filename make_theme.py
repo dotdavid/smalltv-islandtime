@@ -7,7 +7,8 @@ An original castaway on a tiny island. Art is drawn at half resolution
     python3 make_theme.py                      # sources/island-time/
     python3 make_theme.py --edition christmas  # sources/island-time-christmas/
     python3 make_theme.py --units f --clock 24 # sources/island-time-f-24h/
-    python3 make_theme.py --all                # every edition in every variant
+    python3 make_theme.py --demo               # sources/island-time-demo/ (every scene in two minutes)
+    python3 make_theme.py --all                # every edition in every variant, and the demo
 """
 import json
 import math
@@ -216,6 +217,11 @@ PALM_Y = 68                      # above this row things pass behind the palm
 FEET_Y = 86 - BOX[1]             # sprite bottom row sits on the sand
 
 
+# Frames per activity. Each frame is a file in the package, which holds at most 256 of them:
+# six is what leaves room for thirty activities, the raft and the busiest edition's art.
+GROUP = 6
+
+
 def bx(x):
     return x - BOX[0]
 
@@ -393,8 +399,8 @@ def frames_fishing():
     sx, sy = bx(64), FEET_Y - 9           # sitting sprite on the right of the island
     hand = (sx + 8, sy + 5)
     tip = (bx(87), by(58))
-    bob = [0, 1, 0, 1, 0, 1, 2, 3]       # last frames: a bite!
-    for f in range(8):
+    bob = [0, 1, 0, 1, 2, 3]       # last frames: a bite!
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         b = bob[f]
@@ -407,7 +413,7 @@ def frames_fishing():
             sp = 2 if b == 2 else 3
             d.point([(t[0] - sp, water_y), (t[0] + sp, water_y), (t[0] - 1, water_y - 2),
                      (t[0] + 1, water_y - 2), (t[0], water_y - 3)], fill=(220, 240, 255))
-        blit(img, SIT, sx, sy + (0 if f % 4 else 0))
+        blit(img, SIT, sx, sy)
         if b == 3:
             blit(img, "W\nW\n.\nW", sx + 3, sy - 6)  # "!"
         out.append(img)
@@ -416,9 +422,9 @@ def frames_fishing():
 
 def frames_walk():
     out = []
-    xs = [bx(50), bx(55), bx(60), bx(64), bx(60), bx(55), bx(50), bx(46)]
-    left = [False, False, False, False, True, True, True, True]
-    for f in range(8):
+    xs = [bx(48), bx(55), bx(62), bx(64), bx(57), bx(50)]
+    left = [False, False, False, True, True, True]
+    for f in range(GROUP):
         img = box_img()
         spr = WALK_A if f % 2 == 0 else WALK_B
         blit(img, spr, xs[f], stand_y(spr), flip=left[f])
@@ -428,12 +434,12 @@ def frames_walk():
 
 def frames_wave():
     out = []
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         spr = WAVE_A if f % 2 == 0 else WAVE_B
         hop = 2 if f % 2 == 0 else 0
         blit(img, spr, bx(62), stand_y(spr) - hop)
-        if f in (2, 3, 6, 7):
+        if f >= 2:
             # "HEY!" speech puff
             d = ImageDraw.Draw(img)
             d.rectangle([bx(72), by(62), bx(84), by(68)], fill=(255, 255, 255, 255))
@@ -450,13 +456,13 @@ def frames_coconut():
     out = []
     px = bx(46)                      # just right of the trunk, facing left
     nut = (92, 58, 26)
-    fall = [None, None, None, by(60), by(68), None, None, None]   # out of the palm
-    for f in range(8):
+    fall = [None, None, by(60), by(68), None, None]   # out of the palm
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         if f < 2:
             blit(img, PUSH, px - f % 2, stand_y(PUSH), flip=True)
-        elif f < 5:
+        elif f < 4:
             blit(img, PUSH, px, stand_y(PUSH), flip=True)
             y = fall[f]
             hx = px + 4
@@ -465,7 +471,7 @@ def frames_coconut():
         else:
             blit(img, DAZED, px, stand_y(DAZED))
             # stars circling the head
-            ang = (f - 5) * 2.1
+            ang = (f - 4) * 1.05
             cx, cy = px + 4, stand_y(DAZED) - 2
             for k in range(3):
                 a = ang + k * 2.1
@@ -593,7 +599,7 @@ def kneel_y():
 
 def frames_stretch():
     """Morning: stretch, arms up, a big yawn."""
-    seq = [STAND, ARMS_OUT, WAVE_A, YAWN, YAWN, WAVE_A, ARMS_OUT, STAND]
+    seq = [STAND, ARMS_OUT, YAWN, YAWN, WAVE_A, ARMS_OUT]
     out = []
     for spr in seq:
         img = box_img()
@@ -607,23 +613,23 @@ def frames_breakfast():
     out = []
     sx, sy = bx(52), FEET_Y - 9
     rock = (bx(63), by(83))
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         d.rectangle([rock[0], rock[1] + 1, rock[0] + 3, rock[1] + 3], fill=(128, 128, 136))
         d.point((rock[0] + 1, rock[1] + 1), fill=(170, 170, 178))
         blit(img, SIT, sx, sy)
-        if f in (0, 2):
+        if f == 0:
             d.rectangle([sx + 8, sy + 1, sx + 9, sy + 2], fill=NUT)          # raised
         elif f == 1:
             d.rectangle([rock[0] + 1, rock[1] - 1, rock[0] + 2, rock[1]], fill=NUT)
             d.point([(rock[0] - 1, rock[1] - 2), (rock[0] + 4, rock[1] - 2)], fill=(255, 255, 255))
-        elif f == 3:
+        elif f == 2:
             d.point([(rock[0], rock[1]), (rock[0] + 3, rock[1])], fill=NUT)   # cracked halves
             d.point([(rock[0] + 1, rock[1]), (rock[0] + 2, rock[1])], fill=(250, 250, 240))
             d.point([(rock[0] - 1, rock[1] - 2), (rock[0] + 4, rock[1] - 2), (rock[0] + 1, rock[1] - 3)],
                     fill=(255, 255, 255))
-        elif f < 7:
+        elif f < 5:
             d.rectangle([sx + 5, sy + 1, sx + 6, sy + 2], fill=NUT)          # drinking
             d.point((sx + 5, sy + 1), fill=(250, 250, 240))
         else:
@@ -637,7 +643,7 @@ def frames_tally():
     out = []
     sx = bx(60)
     stone = (bx(70), by(79))
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         d.rectangle([stone[0], stone[1], stone[0] + 14, stone[1] + 7], fill=(176, 176, 184))
@@ -648,7 +654,7 @@ def frames_tally():
             x = stone[0] + 2 + k * 2
             d.line([(x, stone[1] + 2), (x, stone[1] + 5)], fill=mark)
         d.line([(stone[0] + 1, stone[1] + 5), (stone[0] + 9, stone[1] + 2)], fill=mark)
-        extra = min(2, 1 + f // 4)                 # the next gate grows
+        extra = min(2, 1 + f // 3)                 # the next gate grows
         for k in range(extra):
             x = stone[0] + 11 + k * 2
             d.line([(x, stone[1] + 2), (x, stone[1] + 5)], fill=mark)
@@ -657,28 +663,23 @@ def frames_tally():
     return out
 
 
-def draw_raft(d):
-    x0, y0 = bx(71), by(83)
-    for k, ln in enumerate([12, 12, 9]):
-        y = y0 + k
-        d.line([(x0, y), (x0 + ln - 1, y)], fill=(139, 90, 43))
-        d.point([(x0, y), (x0 + ln - 1, y)], fill=(96, 60, 28))
-    d.line([(x0 + 3, y0 - 1), (x0 + 3, y0 + 2)], fill=(200, 180, 120))   # rope
-    d.line([(x0 + 8, y0 - 1), (x0 + 8, y0 + 2)], fill=(200, 180, 120))
-
-
 def frames_raft():
-    """Afternoon: hammering away at a raft he never finishes."""
+    """Daytime: hammering together the next bit of the raft (which is moored off the beach, see raft_frames())."""
     out = []
     sx, sy = bx(60), stand_y(STAND_NOARM)
-    wood, iron = (150, 100, 50), (90, 90, 100)
-    for f in range(8):
+    wood, iron, bark, cut = (150, 100, 50), (90, 90, 100), (139, 90, 43), (212, 170, 110)
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
-        draw_raft(d)
+        x0, y0 = bx(69), by(83)                    # a plank across two chocks
+        for x in (x0 + 1, x0 + 9):
+            d.rectangle([x, y0 + 2, x + 1, y0 + 3], fill=(96, 60, 28))
+        d.rectangle([x0, y0, x0 + 12, y0 + 1], fill=bark)
+        d.line([(x0, y0), (x0 + 12, y0)], fill=(170, 116, 60))
+        d.line([(x0 + 12, y0), (x0 + 12, y0 + 1)], fill=cut)
         blit(img, STAND_NOARM, sx, sy)
         sh = (sx + 6, sy + 5)
-        if f in (6, 7):                            # break: wipe his brow
+        if f >= 4:                                 # break: wipe his brow
             d.line([sh, (sx + 6, sy + 3)], fill=P["S"])
             d.point((sx + 7, sy + 7), fill=P["S"])
         elif f % 2 == 0:                           # hammer up
@@ -686,12 +687,12 @@ def frames_raft():
             d.line([sh, hand], fill=P["S"])
             d.line([hand, (sx + 9, sy)], fill=wood)
             d.rectangle([sx + 8, sy - 1, sx + 10, sy - 1], fill=iron)
-        else:                                      # hammer down on the raft
+        else:                                      # hammer down on the plank
             hand = (sx + 9, sy + 6)
             d.line([sh, hand], fill=P["S"])
             d.line([hand, (sx + 11, sy + 8)], fill=wood)
             d.rectangle([sx + 11, sy + 8, sx + 12, sy + 9], fill=iron)
-            d.point([(sx + 13, sy + 7), (sx + 14, sy + 9), (sx + 12, sy + 6)], fill=(255, 255, 255))
+            d.point([(sx + 13, sy + 7), (sx + 14, sy + 8), (sx + 12, sy + 6)], fill=(255, 255, 255))
         out.append(img)
     return out
 
@@ -702,7 +703,7 @@ def frames_sandcastle():
     sx = bx(52)
     cx0, cy0 = bx(62), by(84)
     wall, shade = (226, 190, 118), (196, 160, 92)
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         d.rectangle([cx0, cy0, cx0 + 8, cy0 + 2], fill=wall)
@@ -711,7 +712,7 @@ def frames_sandcastle():
         for (tx, th) in towers:
             d.rectangle([tx, cy0 - th, tx + 2, cy0 - 1], fill=wall)
             d.point([(tx, cy0 - th - 1), (tx + 2, cy0 - th - 1)], fill=wall)
-        if f >= 5:
+        if f >= 4:
             d.line([(cx0 + 4, cy0 - 9), (cx0 + 4, cy0 - 6)], fill=(90, 60, 30))
             d.line([(cx0 + 5, cy0 - 9), (cx0 + 6, cy0 - 8)], fill=(230, 50, 50))
             d.point((cx0 + 5, cy0 - 8), fill=(230, 50, 50))
@@ -724,7 +725,7 @@ def frames_juggle():
     """Afternoon: juggling three coconuts."""
     out = []
     sx, sy = bx(56), stand_y(ARMS_OUT)
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         blit(img, STAND_NOARM, sx, sy)
@@ -734,7 +735,7 @@ def frames_juggle():
         d.point((sx + 1, sy + (6 if up_side else 4)), fill=P["S"])
         cx, cy = sx + 4, sy - 6
         for k in range(3):
-            a = f * math.pi / 4 + k * 2 * math.pi / 3
+            a = f * 2 * math.pi / 9 + k * 2 * math.pi / 3
             x, y = cx + round(math.cos(a) * 5), cy + round(math.sin(a) * 3)
             d.rectangle([x, y, x + 1, y + 1], fill=NUT)
         out.append(img)
@@ -743,16 +744,17 @@ def frames_juggle():
 
 def draw_fire(d, f):
     x0, y0 = bx(FIRE_X), by(86)
+    f = (0, 1, 2, 3, 1, 2)[f % GROUP]                # four flames, in a loop of six
     d.line([(x0 - 3, y0), (x0 + 3, y0 - 1)], fill=(110, 70, 34))
     d.line([(x0 - 3, y0 - 1), (x0 + 3, y0)], fill=(110, 70, 34))
-    heights = [[2, 4, 5, 3, 2], [3, 5, 4, 4, 1], [2, 3, 6, 3, 2], [1, 4, 5, 5, 2]][f % 4]
+    heights = [[2, 4, 5, 3, 2], [3, 5, 4, 4, 1], [2, 3, 6, 3, 2], [1, 4, 5, 5, 2]][f]
     for i, h in enumerate(heights):
         x = x0 - 2 + i
         for j in range(h):
             y = y0 - 1 - j
             col = (220, 60, 30) if j < 1 else (250, 140, 30) if j < h - 1 else (255, 220, 80)
             d.point((x, y), fill=col)
-    spark = [(x0 - 1, y0 - 8), (x0 + 2, y0 - 9), (x0, y0 - 10), (x0 + 1, y0 - 7)][f % 4]
+    spark = [(x0 - 1, y0 - 8), (x0 + 2, y0 - 9), (x0, y0 - 10), (x0 + 1, y0 - 7)][f]
     d.point(spark, fill=(255, 230, 120))
 
 
@@ -760,7 +762,7 @@ def frames_campfire():
     """Evening: warming his hands by the fire."""
     out = []
     sx, sy = bx(56), FEET_Y - 9
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         draw_fire(d, f)
@@ -773,18 +775,18 @@ def frames_roast():
     """Evening: a fish on a stick over the fire."""
     out = []
     sx, sy = bx(56), FEET_Y - 9
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         draw_fire(d, f)
         blit(img, SIT, sx, sy)
         tip = (bx(FIRE_X) + 1, by(77))
         d.line([(sx + 8, sy + 5), tip], fill=(130, 90, 50))
-        flip = (f // 4) % 2
+        flip = f // 3
         fish = (170, 180, 190) if not flip else (210, 140, 70)
         d.rectangle([tip[0] - 1, tip[1] + 1, tip[0] + 2, tip[1] + 2], fill=fish)
         d.point((tip[0] + 3, tip[1] + 1 + (f % 2)), fill=fish)
-        if f % 4 == 3:
+        if f % 3 == 2:
             d.point([(tip[0], tip[1] - 2), (tip[0] + 1, tip[1] - 4)], fill=(235, 235, 235))
         out.append(img)
     return out
@@ -794,7 +796,7 @@ def frames_stargaze():
     """Evening: lying back by the fire, pointing out the stars."""
     out = []
     lx, ly = bx(48), FEET_Y - 4
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         draw_fire(d, f)
@@ -818,8 +820,8 @@ def frames_lunch_fish():
             (1, 2), (2, 2), (3, 2), (4, 2)]
     tail = [(6, 0), (6, 2), (7, 0), (7, 2), (6, 1)]
     bones = [(x, 1) for x in range(6)] + [(2, 0), (2, 2), (4, 0), (4, 2)]
-    eaten = [0, 0, 2, 2, 4, 6, 6, None]             # columns gone, from the mouth end
-    for f in range(8):
+    eaten = [0, 0, 2, 4, 6, None]             # columns gone, from the mouth end
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         blit(img, SIT, sx, sy)
@@ -832,7 +834,7 @@ def frames_lunch_fish():
             d.point([(fx + x, fy + y) for (x, y) in body if x >= eaten[f]], fill=cooked)
             d.point([(fx + x, fy + 1) for x in (2, 4) if x >= eaten[f]], fill=crisp)
             d.point([(fx + x, fy + y) for (x, y) in tail], fill=crisp)
-            if f in (2, 4):                         # crumbs
+            if f in (2, 3):                         # crumbs
                 d.point([(sx + 5, sy + 6), (sx + 7, sy + 7)], fill=cooked)
         out.append(img)
     return out
@@ -843,11 +845,11 @@ def frames_lunch_coconut():
     out = []
     sx, sy = bx(56), FEET_Y - 9
     pink, pink2 = (255, 100, 150), (255, 210, 90)
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         blit(img, SIT, sx, sy)
-        lift = 0 if f in (6, 7) else 1               # lowered for a contented sigh
+        lift = 0 if f >= 4 else 1               # lowered for a contented sigh
         nx, ny = sx + 7, sy + 5 - lift
         d.rectangle([nx, ny, nx + 4, ny + 2], fill=NUT)
         d.line([(nx + 1, ny + 3), (nx + 3, ny + 3)], fill=(64, 40, 18))
@@ -857,8 +859,8 @@ def frames_lunch_coconut():
         d.line([(nx + 2, ny - 3), (nx + 6, ny - 3)], fill=pink)
         d.point([(nx + 2, ny - 3), (nx + 6, ny - 3)], fill=pink2)
         d.line([(nx + 3, ny - 4), (nx + 5, ny - 4)], fill=pink2)
-        if f >= 6:
-            puff = f - 6
+        if f >= 4:
+            puff = f - 4
             d.point([(sx + 7 + puff, sy + 1 - puff), (sx + 8 + puff, sy - puff)], fill=(255, 255, 255))
         out.append(img)
     return out
@@ -884,13 +886,13 @@ X.K.K.X
 def frames_crab():
     """Afternoon: a crab sidles up, nips his toe and scuttles off."""
     out = []
-    crab_x = [79, 75, 71, 67, 66, 68, 73, 78]
-    for f in range(8):
+    crab_x = [78, 72, 67, 66, 69, 75]
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
-        nipped = f in (4, 5)
+        nipped = f in (3, 4)
         spr = WAVE_A if nipped else STAND
-        sx, sy = bx(56), stand_y(spr) - (4 if f == 4 else 2 if f == 5 else 0)
+        sx, sy = bx(56), stand_y(spr) - (4 if f == 3 else 2 if f == 4 else 0)
         blit(img, spr, sx, sy)
         if nipped:
             blit(img, "W\nW\n.\nW", sx + 11, sy - 1)
@@ -908,18 +910,18 @@ def frames_bottle():
     out = []
     sx, sy = bx(64), stand_y(STAND_NOARM)
     glass, paper, cork = (90, 200, 150), (250, 244, 214), (150, 100, 50)
-    hands = [(8, 7), (8, 6), (0, 1), (8, 2), (8, 4), (7, 7), (7, 7), (7, 7)]
-    flight = {3: (76, 68), 4: (81, 70), 5: (85, 77)}
-    for f in range(8):
+    hands = [(8, 7), (0, 1), (8, 2), (8, 4), (7, 7), (7, 7)]
+    flight = {2: (76, 68), 3: (84, 73)}
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         blit(img, STAND_NOARM, sx, sy)
         hand = (sx + hands[f][0], sy + hands[f][1])
-        d.line([(sx + (2 if f == 2 else 6), sy + 5), hand], fill=P["S"])
-        pos = (hand[0], hand[1] - 3) if f < 3 else (bx(flight[f][0]), by(flight[f][1])) if f in flight else None
+        d.line([(sx + (2 if f == 1 else 6), sy + 5), hand], fill=P["S"])
+        pos = (hand[0], hand[1] - 3) if f < 2 else (bx(flight[f][0]), by(flight[f][1])) if f in flight else None
         if pos:
             x, y = pos
-            if f in (3, 5):                          # tumbling end over end
+            if f == 2:                               # tumbling end over end
                 d.rectangle([x, y, x + 3, y + 1], fill=glass)
                 d.point([(x + 1, y), (x + 2, y)], fill=paper)
                 d.point((x + 4, y), fill=cork)
@@ -927,7 +929,7 @@ def frames_bottle():
                 d.rectangle([x, y, x + 1, y + 2], fill=glass)
                 d.point((x, y + 1), fill=paper)
                 d.point((x, y - 1), fill=cork)
-        elif f == 6:                                 # splash
+        elif f == 4:                                 # splash
             x, y = bx(87), by(88)
             d.point([(x - 2, y), (x + 2, y), (x - 1, y - 2), (x + 1, y - 2), (x, y - 4), (x - 2, y - 3),
                      (x + 2, y - 3)], fill=(220, 240, 255))
@@ -952,7 +954,7 @@ def frames_ukulele():
     out = []
     sx, sy = bx(54), FEET_Y - 9
     wood, neck = (190, 120, 56), (110, 68, 32)
-    for f in range(8):
+    for f in range(GROUP):
         img = box_img()
         d = ImageDraw.Draw(img)
         draw_fire(d, f)
@@ -964,12 +966,495 @@ def frames_ukulele():
         d.point((sx + 9, sy + 2), fill=P["S"])                        # fretting hand
         d.point((sx + 4, sy + (5 if f % 2 else 7)), fill=P["S"])      # strumming hand
         for k, col in enumerate([(255, 235, 140), (160, 220, 255)]):   # notes drifting up
-            age = (f + k * 4) % 8
+            age = (f + k * 3) % GROUP
             nx, ny = sx - 3 + k * 4 + (age // 2) % 2, sy - 3 - age
             for j, row in enumerate(grid(NOTE)):
                 for i, ch in enumerate(row):
                     if ch == "X":
                         d.point((nx + i, ny + j), fill=col)
+        out.append(img)
+    return out
+
+
+CRAB_COLORS = {"X": (226, 74, 44), "K": (30, 20, 12)}
+FOAMY, DROP = (245, 250, 255), (220, 240, 255)
+BANG = "W\nW\n.\nW"
+
+
+def top_rows(txt, n):
+    """The first n rows of a sprite: what shows of him when the rest is under water."""
+    return "\n".join(grid(txt)[:n])
+
+
+def ripple(d, x, y, w, f):
+    """The waterline round something w wide standing in the sea."""
+    d.line([(x - 1 - f % 2, y), (x + w + f % 2, y)], fill=DROP)
+    d.point([(x - 3, y + 1), (x + w + 2, y + 1)] if f % 2 else [(x, y + 1), (x + w - 1, y + 1)], fill=(120, 184, 236))
+
+
+def frames_shave():
+    """Morning: a shave with a seashell. It lasts about a second."""
+    out = []
+    sx, sy = bx(58), stand_y(STAND_NOARM)
+    beard = [(3, 3), (4, 3), (5, 3), (3, 4), (4, 4), (5, 4)]
+    hands = [(7, 4), (7, 3), (7, 4), (7, 3), (7, 7), (7, 7)]
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        blit(img, STAND_NOARM, sx, sy)
+        lather = [6, 6, 4, 2, 0, 0][f]                # scraped off from the front
+        for k, (x, y) in enumerate(sorted(beard)):
+            if f < 5:
+                d.point((sx + x, sy + y), fill=FOAMY if k < lather else P["S"])
+        if f < 2:
+            d.point([(sx + 2, sy + 4), (sx + 6, sy + 4)], fill=FOAMY)
+        hand = (sx + hands[f][0], sy + hands[f][1])
+        d.line([(sx + 6, sy + 5), hand], fill=P["S"])
+        if f < 4:                                     # the shell
+            d.rectangle([hand[0], hand[1] - 1, hand[0] + 1, hand[1]], fill=(255, 190, 200))
+            d.point((hand[0] + 1, hand[1] - 2), fill=(255, 226, 230))
+        if f in (2, 3):                               # flecks of lather
+            d.point([(sx + 9, sy + 5 + f), (sx + 8, sy + 8 + f)], fill=FOAMY)
+        if f == 4:                                    # smooth!
+            for (x, y) in ((sx + 10, sy + 1), (sx - 2, sy + 4)):
+                d.point([(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)], fill=(255, 250, 200))
+        if f == 5:                                    # and straight back again
+            blit(img, BANG, sx + 11, sy - 1)
+        out.append(img)
+    return out
+
+
+def frames_jog():
+    """Morning: laps of the island, in a sweat."""
+    out = []
+    laps = [(47, 1), (57, 1), (67, 1), (70, -1), (60, -2), (50, -1)]     # out along the front, home along the back
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        x, dy = laps[f]
+        left = f >= 3
+        spr = WALK_A if f % 2 else WALK_B
+        sx, sy = bx(x), stand_y(spr) + dy
+        blit(img, spr, sx, sy, flip=left)
+        back = (sx + 10) if left else (sx - 2)
+        way = 1 if left else -1
+        if f != 0:
+            d.point([(back, sy + 1), (back + 2 * way, sy + 3), (back + way, sy - 1)], fill=(150, 214, 255))
+            d.point([(back, sy + 12), (back + 2 * way, sy + 11), (back + 3 * way, sy + 12)], fill=(226, 190, 118))
+        out.append(img)
+    return out
+
+
+def frames_wash():
+    """Morning: a good scrub in the sea, his hat left on the sand."""
+    out = []
+    sx, sy = bx(79), by(75)          # off the back of the beach, where it is all sea
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        blit(img, "..YYY..\nYYYYYYy", bx(66), by(85))
+        spr = WAVE_A if f % 2 else WAVE_B
+        top = sy + (1 if f % 2 else 0)
+        blit(img, top_rows(spr, 9 if f % 2 else 10), sx, top)
+        d.rectangle([sx + 1, top, sx + 7, top + 2], fill=(0, 0, 0, 0))     # bare head
+        d.line([(sx + 3, top + 1), (sx + 5, top + 1)], fill=P["B"])
+        d.line([(sx + 3, top + 2), (sx + 5, top + 2)], fill=P["S"])
+        d.point((sx + 5, top + 2), fill=P["E"])
+        suds = [(3, 0), (4, 0), (5, 0), (2, 1), (4, -1)][:2 + f] if f < 5 else []
+        d.point([(sx + x, top + y) for (x, y) in suds], fill=FOAMY)
+        if f < 5:
+            for k in range(2):                                             # bubbles floating off
+                d.point((sx - 1 - (f + k) % 3, sy - 1 - (f + 2 * k) % 5), fill=FOAMY)
+        else:                                                              # rinse
+            d.point([(sx + x, top + y) for (x, y) in ((1, 0), (7, 0), (2, -2), (6, -2), (4, -1), (0, 2), (8, 2))],
+                    fill=DROP)
+        ripple(d, sx, by(85), 9, f)
+        out.append(img)
+    return out
+
+
+def frames_snorkel():
+    """Daytime: snorkelling, and what came up with him."""
+    out = []
+    glass, rim, tube, star = (150, 230, 255), (40, 70, 110), (255, 150, 40), (255, 120, 90)
+    line = by(85)
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        if f in (0, 4, 5):                            # head up: mask, beard and snorkel
+            x, y = bx(76 if f == 0 else 81), line - (5 if f != 4 else 6)
+            d.rectangle([x + 1, y, x + 5, y + 4], fill=P["S"])
+            d.line([(x + 1, y), (x + 5, y)], fill=P["B"])
+            d.rectangle([x + 3, y + 1, x + 6, y + 2], fill=rim)
+            d.line([(x + 4, y + 1), (x + 5, y + 1)], fill=glass)
+            d.rectangle([x + 2, y + 3, x + 5, y + 4], fill=P["B"])
+            d.line([(x, y - 3), (x, y + 2)], fill=tube)
+            d.point((x + 1, y + 3), fill=tube)
+            if f >= 4:                                # a starfish on his head
+                d.line([(x + 1, y - 2), (x + 5, y - 2)], fill=star)
+                d.point([(x + 3, y - 4), (x + 3, y - 3), (x + 2, y - 1), (x + 4, y - 1)], fill=star)
+            if f == 5:
+                blit(img, BANG, x + 8, y - 4)
+            ripple(d, x, line, 7, f)
+        elif f == 1:                                  # down he goes
+            x = bx(77)
+            d.line([(x + 1, line - 5), (x + 1, line - 1)], fill=P["S"])
+            d.line([(x + 4, line - 4), (x + 4, line - 1)], fill=P["S"])
+            d.line([(x + 1, line - 6), (x + 3, line - 6)], fill=tube)          # flippers
+            d.line([(x + 4, line - 5), (x + 6, line - 5)], fill=tube)
+            d.point([(x - 2, line - 2), (x + 7, line - 2), (x - 1, line - 4), (x + 8, line - 3)], fill=DROP)
+            ripple(d, x, line, 6, f)
+        else:                                         # only the snorkel shows
+            x = bx(79 + (f - 2) * 4)
+            d.line([(x, line - 4), (x, line)], fill=tube)
+            d.point((x, line - 4), fill=(255, 255, 255))
+            d.point([(x + 2, line - 5 - f % 2), (x + 1, line - 7)], fill=DROP)
+            ripple(d, x - 1, line, 3, f)
+        out.append(img)
+    return out
+
+
+PELICAN_A = """
+.w......w...
+.ww....ww...
+..wwwwww....
+OO.wWWWW....
+.OWWWWWWWw..
+"""
+
+PELICAN_B = """
+............
+.WW.........
+OKWWWWWWWw..
+OO.wwwwww...
+.O..ww......
+"""
+
+
+def frames_pelican():
+    """Daytime: the best fish of the week, for a moment."""
+    out = []
+    birds = {1: (78, 59), 2: (66, 66), 3: (55, 61), 4: (45, 58)}
+    colors = {"W": (250, 250, 250), "w": (150, 158, 172), "O": (255, 160, 50), "K": (30, 20, 12)}
+    fish, fin = (120, 220, 210), (60, 160, 170)
+
+    def draw_fish(d, x, y):
+        d.rectangle([x, y, x + 4, y + 1], fill=fish)
+        d.point([(x + 5, y - 1), (x + 5, y + 2), (x + 5, y), (x + 2, y - 1)], fill=fin)
+        d.point((x, y), fill=(30, 20, 12))
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        spr = STAND_NOARM if f < 3 else STAND if f < 5 else WAVE_A
+        sx, sy = bx(56), stand_y(spr) - (2 if f == 5 else 0)
+        blit(img, spr, sx, sy)
+        if f < 3:                                     # held up for all to see
+            d.line([(sx + 6, sy + 5), (sx + 9, sy + 1)], fill=P["S"])
+        if f < 2:
+            draw_fish(d, sx + 8, sy - 1)
+        if f in birds:
+            x, y = bx(birds[f][0]), by(birds[f][1])
+            if f in (2, 3, 4):                        # in its bill now
+                draw_fish(d, x - 1, y + 5)
+            sprite(d, PELICAN_A if f % 2 else PELICAN_B, x, y, colors)
+        if f == 5:
+            blit(img, BANG, sx + 11, sy - 1)
+        out.append(img)
+    return out
+
+
+def frames_kite():
+    """Daytime: flying a kite made of a spare shirt."""
+    out = []
+    red, yellow, tail = (238, 70, 80), (255, 214, 80), (255, 255, 255)
+    drift = [(0, 0), (1, 1), (2, 2), (3, 1), (2, 0), (1, 0)]
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        sx, sy = bx(54), stand_y(STAND_NOARM)
+        blit(img, STAND_NOARM, sx, sy)
+        hand = (sx + 8, sy + 3 + f % 2)
+        d.line([(sx + 6, sy + 5), hand], fill=P["S"])
+        kx, ky = bx(78) + drift[f][0], by(62) + drift[f][1]
+        mid = ((hand[0] + kx) // 2, (hand[1] + ky) // 2 + 2)                  # the string sags
+        d.line([hand, mid, (kx, ky)], fill=(236, 236, 236))
+        for j, w in enumerate((0, 1, 2, 3, 2, 1, 1, 0)):
+            d.line([(kx - w, ky - 3 + j), (kx, ky - 3 + j)], fill=red)
+            d.line([(kx, ky - 3 + j), (kx + w, ky - 3 + j)], fill=yellow)
+        for k in range(4):                                                    # a tail that wriggles
+            d.point((kx + 1 + k + (f + k) % 2, ky + 5 + k), fill=tail if k % 2 else red)
+        out.append(img)
+    return out
+
+
+TURTLE_A = """
+...GGG....
+..GgGgG.TT
+.GGGGGGGTK
+TTTTTTTTT.
+.T....T...
+"""
+
+TURTLE_B = """
+...GGG....
+..GgGgG...
+.GGGGGGGTT
+TTTTTTTTTK
+..T..T....
+"""
+
+
+def frames_turtle():
+    """Daytime: a turtle comes ashore to have its shell patted."""
+    out = []
+    xs = [80, 75, 70, 70, 70, 75]
+    colors = {"G": (62, 142, 76), "g": (140, 200, 96), "T": (170, 190, 100), "K": (30, 20, 12)}
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        near = f in (2, 3, 4)
+        spr = (KNEEL_B if f % 2 else KNEEL_A) if near else WAVE_A if f in (0, 5) and f % 2 else STAND
+        blit(img, spr, bx(60), kneel_y() if near else stand_y(spr))
+        flipped = "\n".join(r[::-1] for r in grid(TURTLE_A if f % 2 == 0 else TURTLE_B))
+        x = bx(xs[f])
+        sprite(d, flipped if f < 5 else TURTLE_B, x, FEET_Y - 4 + (2 if xs[f] > 78 else 1 if xs[f] > 72 else 0), colors)
+        if f in (3, 4):
+            hx, hy = bx(72), by(78 if f == 3 else 76)
+            sprite(d, "X.X\nXXX\n.X.", hx, hy, {"X": (255, 90, 130)})
+        out.append(img)
+    return out
+
+
+def frames_boot():
+    """Daytime: a big one! No, a boot. With a lodger."""
+    out = []
+    sx, sy = bx(64), FEET_Y - 9
+    hand = (sx + 8, sy + 5)
+    leather, sole = (134, 92, 60), (60, 42, 32)
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        strain = f < 2
+        tip = (bx(87), by(66 if f == 1 else 62 if f == 0 else 60))
+        mid = (bx(81), by(67 if strain else 68))
+        d.line([hand, mid, tip], fill=(120, 80, 40))
+        water = by(88)
+        blit(img, SIT, sx - (1 if f == 1 else 0), sy)
+        x = tip[0] - 1
+        if strain:                                    # it's fighting back
+            d.line([tip, (tip[0], water)], fill=(230, 230, 230))
+            d.point([(tip[0] - 2, water), (tip[0] + 2, water), (tip[0] - 1, water - 2), (tip[0] + 1, water - 2 - f)],
+                    fill=DROP)
+        else:
+            y = by(82) if f == 2 else by(74)
+            d.line([tip, (tip[0], y)], fill=(230, 230, 230))
+            d.rectangle([x, y, x + 2, y + 3], fill=leather)
+            d.rectangle([x - 2, y + 3, x + 2, y + 4], fill=leather)
+            d.line([(x - 2, y + 5), (x + 2, y + 5)], fill=sole)
+            d.line([(x, y), (x + 2, y)], fill=(176, 130, 90))
+            d.point([(x - 1, y + 7 + f % 3), (x + 1, y + 6 + (f + 1) % 3)], fill=DROP)
+            if f == 5:                                # someone was living in it
+                d.rectangle([x, y - 2, x + 2, y - 1], fill=CRAB_COLORS["X"])
+                d.point([(x - 1, y - 3), (x + 3, y - 3)], fill=CRAB_COLORS["X"])
+                d.point([(x, y - 2), (x + 2, y - 2)], fill=(255, 255, 255))
+        if f in (1, 5):
+            blit(img, BANG, sx + 3, sy - 6)
+        out.append(img)
+    return out
+
+
+def frames_phone():
+    """Daytime: the coconut is ringing. It's for him."""
+    out = []
+    white, ink = (255, 255, 255), (60, 70, 90)
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        gx, gy = bx(69), FEET_Y - 1
+        d.rectangle([gx, gy, gx + 2, gy + 1], fill=NUT)                       # the half on the sand
+        if f < 2:                                     # ring ring
+            sx, sy = bx(56), stand_y(STAND)
+            blit(img, STAND, sx, sy)
+            j = f % 2
+            d.rectangle([gx - 1 + j, gy - 2, gx + 2 + j, gy - 1], fill=NUT)
+            d.point((gx + j, gy - 2), fill=(140, 96, 54))
+            for k in (0, 1):
+                y = gy - 3 - k * 2 + j
+                d.point([(gx - 3 - k, y), (gx + 5 + k, y), (gx + 1, y - 2)],
+                        fill=(255, 230, 110))
+        else:                                         # and it never stops talking
+            sx, sy = bx(56), stand_y(STAND_NOARM)
+            blit(img, STAND_NOARM, sx, sy)
+            d.line([(sx + 6, sy + 5), (sx + 7, sy + 4)], fill=P["S"])
+            d.rectangle([sx + 6, sy + 2, sx + 7, sy + 3], fill=NUT)
+            for k in range(6):                                                # a curly vine for a cord
+                d.point((sx + 8 + k, sy + 5 + k + (k + f) % 2), fill=(70, 150, 70))
+            bx0, by0 = sx + 11, sy - 7
+            d.rectangle([bx0, by0, bx0 + 12, by0 + 6], fill=white)
+            d.polygon([(bx0 + 1, by0 + 6), (bx0 + 3, by0 + 6), (bx0 - 1, by0 + 9)], fill=white)
+            if f == 5:
+                for k in range(3):
+                    d.point((bx0 + 3 + k * 3, by0 + 3), fill=ink)
+            else:
+                for k, w in enumerate(((8, 5), (5, 8), (7, 7))[f - 2]):
+                    d.line([(bx0 + 2, by0 + 2 + k * 2), (bx0 + 2 + w, by0 + 2 + k * 2)], fill=ink)
+        out.append(img)
+    return out
+
+
+def frames_dance():
+    """Evening: dancing by the fire, since nobody is watching."""
+    out = []
+    moves = [(WAVE_A, 54, 2, False), (WAVE_B, 52, 0, False), (ARMS_OUT, 50, 1, False),
+             (WAVE_A, 50, 2, True), (WAVE_B, 52, 0, True), (ARMS_OUT, 54, 1, True)]
+    for f, (spr, x, hop, flip) in enumerate(moves):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        draw_fire(d, f)
+        blit(img, spr, bx(x), stand_y(spr) - hop, flip=flip)
+        for k, col in enumerate([(255, 235, 140), (255, 170, 210)]):
+            age = (f + k * 3) % GROUP
+            sprite(d, NOTE, bx(64) + k * 11 + age % 2, by(74) - age * 2, {"X": col})
+        out.append(img)
+    return out
+
+
+def frames_fireflies():
+    """Evening: fireflies, and one that likes his hat."""
+    out = []
+    sx, sy = bx(58), FEET_Y - 9
+    glow, dim = (236, 255, 110), (120, 170, 60)
+    paths = [((70, 80), (72, 78), (74, 79), (75, 81), (73, 83), (71, 82)),
+             ((50, 74), (51, 72), (53, 71), (54, 73), (52, 75), (51, 75)),
+             ((80, 72), (79, 74), (77, 74), (76, 72), (77, 70), (79, 70)),
+             ((66, 68), (65, 70), (67, 71), (69, 70), (69, 68), (67, 67)),
+             ((52, 83), (53, 82), (54, 83), (54, 84), (53, 85), (52, 84))]
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        blit(img, SIT, sx, sy)
+        for k, path in enumerate(paths):
+            x, y = bx(path[f][0]), by(path[f][1])
+            if (f + k) % 3 == 2:                      # they blink
+                d.point((x, y), fill=dim)
+            else:
+                d.point([(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)], fill=dim)
+                d.point((x, y), fill=glow)
+        x, y = sx + 3, sy - (1 if f in (2, 3, 4) else 3)                       # settles on his hat
+        d.point([(x - 1, y), (x + 1, y), (x, y - 1)], fill=dim)
+        d.point((x, y), fill=glow)
+        out.append(img)
+    return out
+
+
+GHOST = """
+.WWW.
+WKWKW
+WWWWW
+WWWWW
+W.W.W
+"""
+
+
+def frames_ghost():
+    """Evening: a ghost story for the crab, who wishes he hadn't."""
+    out = []
+    sx, sy = bx(53), FEET_Y - 9
+    for f in range(GROUP):
+        img = box_img()
+        d = ImageDraw.Draw(img)
+        draw_fire(d, f)
+        boo = f in (3, 4)
+        spr = WAVE_A if boo else SIT
+        blit(img, spr, sx, stand_y(spr) if boo else sy)
+        if f < 3:                                     # and then, out of the mist...
+            gx, gy = sx + 9, sy - 10 - f % 2
+            sprite(d, GHOST, gx, gy, {"W": (232, 238, 255), "K": (40, 46, 80)})
+            d.point([(gx - 2, gy + 6), (gx - 3, gy + 8)], fill=(232, 238, 255))
+        cx, cy = bx(78), FEET_Y - 2
+        if boo:                                       # BOO!
+            cy -= 6 if f == 3 else 3
+            blit(img, BANG, cx + 8, cy - 3)
+        elif f == 5:
+            cx += 3
+        sprite(d, CRAB_A if f % 2 or boo else CRAB_B, cx, cy, CRAB_COLORS)
+        out.append(img)
+    return out
+
+
+# ---------------------------------------------------------------- the raft
+# Moored off the beach, left of the palm. It grows with the day of the month and never plays,
+# so it costs the TV nothing to animate.
+RAFT_DAYS = (1, 4, 8, 12, 15, 21, 26, 30)       # the day each of raft_frames() first shows
+
+
+def raft_frames():
+    """The month's work, one full-scene picture a stage: loose logs, a deck, a mast by the 15th
+    and a sail by the 28th. On the 30th it sinks, and on the 1st he starts again."""
+    out = []
+    bark, light, end, rope = (139, 90, 43), (172, 118, 62), (214, 172, 112), (216, 196, 136)
+    dark, canvas, seam, patch = (96, 60, 28), (246, 236, 206), (212, 196, 156), (214, 84, 62)
+    x0, x1, deck = 6, 27, 89                     # the deck's ends and its top row
+    mast = 16
+
+    def log(d, x, y, w):
+        d.line([(x, y), (x + w, y)], fill=light)
+        d.line([(x, y + 1), (x + w, y + 1)], fill=bark)
+        d.line([(x + w, y), (x + w, y + 1)], fill=end)
+
+    def wash(d, x, y, w):
+        d.line([(x - 2, y), (x + w + 2, y)], fill=DROP)
+
+    for stage in range(len(RAFT_DAYS)):
+        img = Image.new("RGBA", (120, 120))
+        d = ImageDraw.Draw(img)
+        if stage == 7:                           # glug: the mast going down, a log and bubbles
+            d.line([(mast + 1, 90), (mast + 6, 78)], fill=dark, width=1)
+            d.polygon([(mast + 6, 79), (mast + 12, 87), (mast + 3, 88)], fill=canvas)
+            d.line([(mast + 6, 79), (mast + 12, 87)], fill=seam)
+            d.rectangle([mast + 6, 84, mast + 7, 85], fill=patch)
+            wash(d, mast, 90, 11)
+            log(d, 5, 91, 7)
+            wash(d, 5, 93, 7)
+            d.point([(mast - 2, 87), (mast - 3, 84), (mast - 1, 82), (mast + 14, 86)], fill=DROP)
+            out.append(img)
+            continue
+        if stage == 0:                           # two logs that have not met
+            log(d, x0, deck + 1, 11)
+            wash(d, x0, deck + 3, 11)
+            log(d, x0 + 6, deck + 5, 12)
+            wash(d, x0 + 6, deck + 7, 12)
+            out.append(img)
+            continue
+        logs = {1: 2, 2: 3}.get(stage, 3)
+        for k in range(logs):
+            y = deck + (3 - logs) * 2 + k * 2
+            log(d, x0 + 2 - k * 2, y, x1 - x0 - (5 if stage == 1 else 0))          # skewed: seen from above
+        wash(d, x0 - 2, deck + 6, x1 - x0 - (5 if stage == 1 else 0))
+        if stage >= 2:                           # lashings
+            for x in (x0 + 5, x1 - 3):
+                d.line([(x, deck), (x - 4, deck + 5)], fill=rope)
+        if stage >= 3:                           # a mooring line, and a barrel for the journey
+            d.line([(x1 + 2, deck + 1), (x1 + 5, deck + 3)], fill=rope)
+            d.line([(x1 + 5, deck + 3), (x1 + 9, deck + 2)], fill=rope)
+            d.rectangle([x1 - 3, deck - 4, x1, deck], fill=(206, 146, 84))
+            for y in (deck - 3, deck - 1):
+                d.line([(x1 - 3, y), (x1, y)], fill=(104, 108, 120))
+        if stage >= 4:
+            d.line([(mast, deck - 18), (mast, deck + 1)], fill=dark)
+            d.line([(mast + 1, deck - 17), (mast + 1, deck + 1)], fill=bark)
+        if stage >= 5:                           # a boom, a yard and a steering oar
+            d.line([(mast - 7, deck - 4), (mast + 5, deck - 4)], fill=bark)
+            d.line([(mast - 5, deck - 16), (mast + 5, deck - 16)], fill=bark)
+            d.line([(x0 - 4, deck + 5), (x0 + 3, deck - 2)], fill=light)
+        if stage >= 6:                           # a much-mended sail and a flag
+            d.polygon([(mast - 4, deck - 15), (mast + 4, deck - 15), (mast + 5, deck - 5), (mast - 7, deck - 5)],
+                      fill=canvas)
+            d.line([(mast - 5, deck - 10), (mast + 4, deck - 10)], fill=seam)
+            d.rectangle([mast - 3, deck - 9, mast - 1, deck - 7], fill=patch)
+            d.rectangle([mast + 1, deck - 13, mast + 2, deck - 12], fill=(90, 150, 200))
+            d.line([(mast + 1, deck - 18), (mast + 4, deck - 18)], fill=patch)
+            d.line([(mast + 1, deck - 17), (mast + 3, deck - 17)], fill=patch)
         out.append(img)
     return out
 
@@ -1017,6 +1502,8 @@ PRECIP_FADE = 8                     # rows at the bottom over which flakes and d
 # the rain waits its turn and falls in uneven steps. Rain and castaway share a rate, so one
 # redraw does for both.
 CASTAWAY_FPS = 3
+LATE_FPS = 1                        # his, while there are fireworks: the TV cannot draw both quickly
+FIREWORKS_FPS = 3
 FOAM_FPS = 1
 PRECIP_FPS = 3
 SNOW_FRAMES = 10                    # PRECIP_H / 10 = 3 half-res pixels a frame
@@ -1325,34 +1812,35 @@ def frames_valentine():
 
 
 def frames_fireworks():
-    """Three bursts in the sky band below the text, taking turns."""
+    """Three rockets that climb, burst and fade in the open sky, taking turns.
+
+    Kept right of the palm, below the text and above the castaway's box: rectangles that touch
+    are redrawn as one, and then the TV drops most of the frames, the climb first."""
     out = []
-    bursts = [((26, 50), (255, 90, 160), 0), ((94, 48), (255, 210, 70), 4), ((62, 54), (90, 230, 140), 2)]
+    bursts = [((68, 48), (255, 90, 160), 0), ((108, 48), (255, 210, 70), 3), ((88, 48), (90, 230, 140), 6)]
+    top, bottom = 40, BOX[1] - 1
     for f in range(8):
         img = scene()
         d = ImageDraw.Draw(img)
         for (bx0, by0), col, start in bursts:
             age = (f - start) % 8
-            if age == 0:          # rocket trail rising
-                d.line([(bx0, by0 + 10), (bx0, by0 + 6)], fill=(255, 240, 200))
-                continue
-            if age > 4:
-                continue
-            r = [0, 4, 8, 11, 12][age]
-            fade = col if age < 4 else tuple(c // 2 for c in col)
-            if age == 1:
-                d.rectangle([bx0 - 1, by0 - 1, bx0 + 1, by0 + 1], fill=(255, 255, 255))
-            for k in range(16):
-                a = k * math.pi / 8
-                drop = age // 3
-                x = bx0 + round(math.cos(a) * r)
-                y = by0 + round(math.sin(a) * r) + drop
-                x2 = bx0 + round(math.cos(a) * (r - 2))
-                y2 = by0 + round(math.sin(a) * (r - 2)) + drop
-                d.line([(x2, y2), (x, y)], fill=fade)
-                if age in (2, 3):
-                    d.point((bx0 + round(math.cos(a) * (r - 4)), by0 + round(math.sin(a) * (r - 4))),
-                            fill=(255, 255, 255))
+            if age < 3:                                   # climbing, on a tail of sparks
+                y = bottom - 3 - age * 3
+                d.line([(bx0, y), (bx0, min(bottom, y + 3))], fill=(255, 190, 90))
+                d.line([(bx0, y - 1), (bx0, y)], fill=(255, 255, 235))
+            elif age < 7:
+                r = (3, 5, 7, 8)[age - 3]
+                fade = col if age < 6 else tuple(c // 2 for c in col)
+                for k in range(12):
+                    a = k * math.pi / 6
+                    x, y = math.cos(a), math.sin(a)
+                    d.line([(bx0 + round(x * (r - 2)), by0 + round(y * (r - 2))),
+                            (bx0 + round(x * r), by0 + round(y * r))], fill=fade)
+                    if age in (4, 5):
+                        d.point((bx0 + round(x * (r - 4)), by0 + round(y * (r - 4))), fill=(255, 255, 255))
+                if age == 3:
+                    d.rectangle([bx0 - 1, by0 - 1, bx0 + 1, by0 + 1], fill=(255, 255, 255))
+        assert img.getbbox()[1] >= top and img.getbbox()[3] <= bottom + 1
         out.append(img)
     return out
 
@@ -1572,6 +2060,41 @@ def frames_anniversary():
     return out
 
 
+def frames_newyear():
+    """New Year: a mirror ball in the palm, a sparkler in the sand, bunting and confetti."""
+    out = []
+    pink, cyan, gold, silver = (250, 70, 160), (90, 220, 240), (255, 214, 90), (226, 232, 244)
+    for f in range(4):
+        img = scene()
+        d = ImageDraw.Draw(img)
+        draw_bunting(d, [pink, silver, cyan, gold])
+        # confetti on the sand
+        for k, (x, y) in enumerate([(49, 89), (56, 96), (62, 88), (67, 96), (71, 92), (76, 90), (43, 93), (74, 95)]):
+            d.point((x, y), fill=[pink, cyan, gold][k % 3])
+        # mirror ball, hung from the left frond, and the lights it throws
+        bx0, by0 = 18, 64
+        d.line([(bx0, 60), (bx0, by0 - 3)], fill=silver)
+        d.ellipse([bx0 - 3, by0 - 3, bx0 + 3, by0 + 3], fill=(150, 162, 186))
+        for y in range(-2, 3):
+            for x in range(-2, 3):
+                if (x + y * 2 + f) % 4 == 0:
+                    d.point((bx0 + x, by0 + y), fill=(255, 255, 255))
+                elif (x + y * 2 + f) % 4 == 2:
+                    d.point((bx0 + x, by0 + y), fill=[pink, cyan, gold][(x + y) % 3])
+        for k, (x, y) in enumerate([(-7, -2), (7, -1), (-6, 4), (7, 4)]):
+            if (k + f) % 2:
+                d.point((bx0 + x, by0 + y), fill=[pink, cyan, gold, silver][(k + f) % 4])
+        # a big sparkler, left of his box: right behind him it would be redrawn with him
+        x, y = 38, 80
+        d.line([(x, y), (x, 88)], fill=(130, 130, 140))
+        burst = [[(-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, 2)], [(-2, -1), (2, -1), (-1, 2), (1, 2), (0, -4)],
+                 [(-4, 0), (4, 0), (-1, -3), (1, -3), (2, -2), (-2, 2)], [(-3, -2), (3, -2), (-3, 2), (3, 2), (0, -2)]][f]
+        d.point([(x + a, y + b) for a, b in burst], fill=gold)
+        d.point([(x, y), (x - 1, y), (x + 1, y), (x, y - 1)], fill=(255, 255, 255))
+        out.append(img)
+    return out
+
+
 def shark_fin():
     img = Image.new("RGBA", (10, 7))
     d = ImageDraw.Draw(img)
@@ -1639,6 +2162,7 @@ EDITIONS = {
     "july4": ("island-time-july4", "Island Time: Fourth of July", (40, 60, 150), (210, 40, 50)),
     "birthday": ("island-time-birthday", "Island Time: Birthday", (60, 196, 206), (240, 80, 150)),
     "anniversary": ("island-time-anniversary", "Island Time: Anniversary", (246, 240, 224), (214, 164, 48)),
+    "newyear": ("island-time-newyear", "Island Time: New Year", (214, 222, 236), (230, 50, 150)),
 }
 # Each edition's always-on overlay animation: (frames function, fps)
 EDITION_ART = {
@@ -1648,9 +2172,10 @@ EDITION_ART = {
     "stpatricks": (frames_stpatricks, 3),
     "easter": (frames_easter, 3),
     "lunar": (frames_lunar, 2),
-    "july4": (frames_july4, 3),
+    "july4": (frames_july4, 2),
     "birthday": (frames_birthday, 2),
-    "anniversary": (frames_anniversary, 2),
+    "anniversary": (frames_anniversary, 1),
+    "newyear": (frames_newyear, 1),
 }
 # Variants of every edition. The theme format cannot read the TV's own unit or 12/24-hour
 # setting, so each combination is its own package. Variants keep the edition's theme id, so
@@ -1664,14 +2189,18 @@ def variant_name(theme_id, units, clock):
     return theme_id + ("-f" if units == "f" else "") + ("-24h" if clock == 24 else "")
 VERSION = "1.4.0"
 
-# Activity groups in the "castaway" animation (8 frames each).
+# Activity groups in the "castaway" animation (GROUP frames each).
 FISH, WALK, WAVE, BONK, STRETCH, BREAKFAST, TALLY, RAFT, CASTLE, JUGGLE, CAMPFIRE, ROAST, STARS = range(13)
 LUNCH_FISH, LUNCH_NUT, CRAB, BOTTLE, UKULELE = range(13, 18)
+SHAVE, JOG, WASH, SNORKEL, PELICAN, KITE, TURTLE, BOOT, PHONE, DANCE, FIREFLIES, GHOSTS = range(18, 30)
 ACTIVITIES = {FISH: frames_fishing, WALK: frames_walk, WAVE: frames_wave, BONK: frames_coconut,
               STRETCH: frames_stretch, BREAKFAST: frames_breakfast, TALLY: frames_tally, RAFT: frames_raft,
               CASTLE: frames_sandcastle, JUGGLE: frames_juggle, CAMPFIRE: frames_campfire,
               ROAST: frames_roast, STARS: frames_stargaze, LUNCH_FISH: frames_lunch_fish,
-              LUNCH_NUT: frames_lunch_coconut, CRAB: frames_crab, BOTTLE: frames_bottle, UKULELE: frames_ukulele}
+              LUNCH_NUT: frames_lunch_coconut, CRAB: frames_crab, BOTTLE: frames_bottle, UKULELE: frames_ukulele,
+              SHAVE: frames_shave, JOG: frames_jog, WASH: frames_wash, SNORKEL: frames_snorkel,
+              PELICAN: frames_pelican, KITE: frames_kite, TURTLE: frames_turtle, BOOT: frames_boot,
+              PHONE: frames_phone, DANCE: frames_dance, FIREFLIES: frames_fireflies, GHOSTS: frames_ghost}
 
 
 def schedule(*pairs):
@@ -1680,15 +2209,30 @@ def schedule(*pairs):
 
 # Each part of the day gets its own minute-by-minute schedule (at most 16 changes).
 # Every one keeps the :30 ship and wave.
-MORNING = schedule((0, STRETCH), (6, BREAKFAST), (15, TALLY), (20, WALK), (23, FISH), (30, WAVE),
-                   (31, FISH), (40, JUGGLE), (46, FISH), (52, WALK), (55, FISH))
-DAYTIME = schedule((0, FISH), (8, RAFT), (14, BOTTLE), (17, FISH), (20, BONK), (21, CASTLE), (28, CRAB),
-                   (30, WAVE), (31, FISH), (38, JUGGLE), (42, RAFT), (48, WALK), (50, BONK), (51, FISH),
-                   (56, CRAB))
+MORNING = schedule((0, STRETCH), (4, WASH), (10, SHAVE), (15, BREAKFAST), (21, TALLY), (26, JOG), (30, WAVE),
+                   (31, FISH), (37, JOG), (41, JUGGLE), (46, SHAVE), (50, WASH), (55, WALK))
+DAYTIME = schedule((0, FISH), (6, SNORKEL), (12, RAFT), (16, TURTLE), (20, BONK), (21, CASTLE), (26, CRAB),
+                   (30, WAVE), (31, FISH), (36, PELICAN), (41, PHONE), (46, RAFT), (50, BONK), (51, KITE),
+                   (56, WALK))
 LUNCH = schedule((0, ROAST), (8, LUNCH_FISH), (17, WALK), (20, BONK), (21, LUNCH_NUT), (30, WAVE),
                  (31, FISH), (40, LUNCH_NUT), (50, BONK), (51, LUNCH_FISH), (57, WALK))   # from noon to 1 PM
-EVENING = schedule((0, CAMPFIRE), (10, ROAST), (20, UKULELE), (28, WALK), (30, WAVE), (31, STARS),
-                   (42, UKULELE), (50, ROAST), (56, STARS))
+AFTERNOON = schedule((0, KITE), (6, FISH), (10, BOOT), (15, BOTTLE), (20, BONK), (21, JUGGLE), (26, SNORKEL),
+                     (30, WAVE), (31, FISH), (36, PELICAN), (41, RAFT), (46, TURTLE), (50, BONK), (51, PHONE),
+                     (56, CASTLE))                                                       # from 3 to 5 PM
+EVENING = schedule((0, CAMPFIRE), (5, ROAST), (12, DANCE), (18, UKULELE), (24, FIREFLIES), (30, WAVE),
+                   (31, STARS), (37, GHOSTS), (43, UKULELE), (48, DANCE), (52, ROAST), (56, FIREFLIES))
+
+# The New Year edition from 8 PM until 1 AM.
+PARTY = schedule((0, DANCE), (6, LUNCH_NUT), (12, UKULELE), (18, DANCE), (24, CAMPFIRE), (30, WAVE),
+                 (31, STARS), (37, DANCE), (43, LUNCH_NUT), (48, UKULELE), (54, DANCE))
+
+# The demo plays every activity in two minutes, in the order of his day: 15 a minute for
+# DEMO_SECONDS each. The ones by the fire come last, under a night sky.
+DEMO_SECONDS = 4
+DEMO = ((STRETCH, WASH, SHAVE, BREAKFAST, TALLY, JOG, FISH, SNORKEL, TURTLE, BONK, CASTLE, CRAB, WAVE, PELICAN, RAFT),
+        (LUNCH_FISH, LUNCH_NUT, KITE, BOOT, BOTTLE, JUGGLE, PHONE, WALK,
+         CAMPFIRE, ROAST, UKULELE, DANCE, STARS, GHOSTS, FIREFLIES))
+DEMO_NIGHT = DEMO[1].index(CAMPFIRE) * DEMO_SECONDS      # the second of the second minute it gets dark
 
 
 # Weather for test builds (--force-weather): (Open-Meteo weather code, wind in km/h).
@@ -1740,15 +2284,48 @@ def force_weather(layers, weather, dark_hours):
     return out
 
 
-def build(edition=None, units="c", clock=12, dest=None, weather=None):
+def demo_layers(layers):
+    """The everyday theme's layers rebuilt as a demo: every activity and every stage of the raft
+    by the second instead of the hour and the day, and nothing that needs the weather."""
+    by_id = {l["id"]: l for l in layers}
+
+    def minute(n, **rule):
+        return {"source": "time.minute", "every": 2, "in": [[n, n]], **rule}
+
+    def when(id_, new_id, *show):
+        return {**by_id[id_], "id": new_id, "show": list(show)}
+
+    dusk = {"source": "time.second", "in": [[DEMO_NIGHT, 59]]}
+    light = {"source": "time.second", "in": [[0, DEMO_NIGHT - 1]]}
+    out = [when("sky-day", "sky-day", minute(0, missing=True)), when("sky-day", "sky-day-2", minute(1), light),
+           when("sky-night", "sky-night", minute(1), dusk), when("moon", "moon", minute(1), dusk),
+           when("palm-day", "palm-day", minute(0, missing=True)), when("palm-day", "palm-day-2", minute(1), light),
+           when("palm-night", "palm-night", minute(1), dusk)]
+    raft = {"source": "time.second", "stops": [{"at": k * 60 // len(RAFT_DAYS), "frame": k}
+                                               for k in range(len(RAFT_DAYS))]}
+    out += [{**by_id["raft"], "bind": {"frame": raft}}, by_id["foam"]]
+    for n, acts in enumerate(DEMO):
+        stops = schedule(*((k * DEMO_SECONDS, g) for k, g in enumerate(acts)))
+        out.append({**by_id["daytime"], "id": f"scenes-{n + 1}", "show": [minute(n, missing=n == 0)],
+                    "bind": {"frame": {"source": "time.second", "stops": stops, "group": GROUP}}})
+    out += [l for l in layers if l["id"].removesuffix("-sh") in ("time", "ampm", "date")]
+    for id_ in ("temp-sh", "temp"):
+        out.append({**{k: v for k, v in by_id[id_].items() if k != "bind"}, "value": "DEMO"})
+    return out
+
+
+def build(edition=None, units="c", clock=12, dest=None, weather=None, demo=False):
     """Write one variant's theme.json and pictures to dest/<variant name>/ (default sources/)
     and return that folder. `weather` (a FORCED_WEATHER name) makes a test build that always
-    shows that weather, with its own theme id so it installs beside the real theme."""
+    shows that weather, with its own theme id so it installs beside the real theme. `demo` makes
+    the everyday theme's demo (demo_layers()), which has its own id too."""
     theme_id, theme_name, hat, band = EDITIONS[edition]
     tags = (["F"] if units == "f" else []) + (["24h"] if clock == 24 else [])
     if weather:
         theme_id += "-test-" + weather
         tags.append("test: " + weather)
+    if demo:
+        theme_id, theme_name = theme_id + "-demo", theme_name + ": Demo"
     if tags:
         theme_name += " (" + ", ".join(tags) + ")"
     out = Path(dest or ROOT / "sources") / variant_name(theme_id, units, clock)
@@ -1760,15 +2337,24 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
     # Every picture under a change costs the TV three storage reads a row, so the island is
     # part of the sky pictures. Only the palm's top, which the clouds, the ship and the gull
     # pass behind, is a layer of its own.
+    # An edition's unchanging decorations are painted into them too, for the same reason.
+    still, animated, still_scene = None, [], scene()
+    if edition:
+        art_fn, art_fps = EDITION_ART[edition]
+        still, still_box, animated = split_overlay(art_fn())
+        if still is not None:
+            still_scene.paste(still, still_box[:2])
     palms = {}
     for night, name in ((False, "day"), (True, "night")):
         fg = foreground(night)
         palm = fg.crop((0, 0, 120, PALM_Y))
         palms[name] = palm.getbbox()
+        palm.alpha_composite(still_scene.crop((0, 0, 120, PALM_Y)))        # what hangs on the palm itself
         save(palm.crop(palms[name]), out / f"images/palm-{name}.png")
         fg.paste((0, 0, 0, 0), (0, 0, 120, PALM_Y))
         for art, file in ((background(night), name), (overcast(night), "overcast-" + name)):
             art.alpha_composite(fg)
+            art.alpha_composite(still_scene)
             pic = up(art)
             if file == "day":                       # the sun in it, too
                 pic.alpha_composite(sun_image(), (196, 10))
@@ -1807,22 +2393,21 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
         fw_box = (min(fw_box[0], b[0]), min(fw_box[1], b[1]), max(fw_box[2], b[2]), max(fw_box[3], b[3]))
     (fww, fwh), _ = anim("fireworks", [fr.crop(fw_box) for fr in fw_frames])
     fwx, fwy = scr(fw_box[0]), scr(fw_box[1])
+    raft = raft_frames()                            # cropped to what any stage uses
+    raft_box = [f(fr.getbbox()[i] for fr in raft) for i, f in enumerate((min, min, max, max))]
+    (raw, rah), n_raft = anim("raft", [fr.crop(raft_box) for fr in raft])
     art_layers = []
-    if edition:
-        art_fn, art_fps = EDITION_ART[edition]
-        still, still_box, animated = split_overlay(art_fn())
-        if still is not None:
-            save(still, out / f"images/{edition}.png")
-            art_layers.append({"id": edition + "-still", "type": "image", "x": scr(still_box[0]),
-                               "y": scr(still_box[1]), "source": f"images/{edition}.png"})
-        for k, (frames, box) in enumerate(animated):
-            name = edition if k == 0 else f"{edition}-{k + 1}"
-            (aw, ah), n = anim(name, frames)
-            art_layers.append({"id": name, "type": "animation", "x": scr(box[0]), "y": scr(box[1]),
-                               "width": aw, "height": ah, "source": "animations/" + name,
-                               "frames": n, "fps": art_fps, "loop": True})
+    for k, (frames, box) in enumerate(animated):
+        name = edition if k == 0 else f"{edition}-{k + 1}"
+        (aw, ah), n = anim(name, frames)
+        art_layers.append({"id": name, "type": "animation", "x": scr(box[0]), "y": scr(box[1]),
+                           "width": aw, "height": ah, "source": "animations/" + name,
+                           "frames": n, "fps": art_fps, "loop": True})
 
-    NIGHT_H = [[0, 6], [22, 23]]          # he sleeps 22:00-06:59
+    party = edition == "newyear"
+    fireworks = edition in ("july4", "anniversary", "newyear")           # from 8 PM
+    LATE_H = [[0, 0], [20, 23]] if party else [[20, 21]]                 # he is up, and so are the fireworks
+    NIGHT_H = [[1, 6]] if party else [[0, 6], [22, 23]]          # he sleeps 22:00-06:59
     DARK_FALLBACK = [[0, 6], [19, 23]]    # sky when there is no weather data
     missing_only = {"source": "wx.day", "in": [[-99, -98]], "missing": True}
 
@@ -1838,13 +2423,6 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
     by_night = {"source": "wx.day", "in": [[0, 0]]}
     shadow = "#0b1420"
 
-    def on_days(x0, y0, first, last):
-        """Bindings that park a layer off-screen except on days first..last of the month.
-        x jumps on screen at `first`, y jumps off again after `last` (clamped mappings),
-        so a date window costs no show rules."""
-        return {"x": {"source": "time.day", "input": [first - 1, first], "output": [-240, x0]},
-                "y": {"source": "time.day", "input": [last, last + 1], "output": [y0, 479]}}
-
     def when_overcast(y, otherwise):
         """A `y` binding that parks a layer off-screen by the weather, for no show rule.
         (Codes 0-2 are fair, 3 and up overcast or worse.)"""
@@ -1855,22 +2433,13 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
         return {"x": {"source": "time.hour", "input": [first - 1, first], "output": [-240, x0]},
                 "y": {"source": "time.hour", "input": [last, last + 1], "output": [y0, 479]}}
 
-    def month(m):
-        return {"source": "time.month", "in": [[m, m]]}
-
-    def fireworks(id_, m, day, hours):
-        return {"id": id_, "type": "animation", "x": -240, "y": fwy, "width": fww, "height": fwh,
-                "source": "animations/fireworks", "frames": 8, "fps": 5, "loop": True,
-                "bind": on_days(fwx, fwy, day, day),
-                "show": [month(m), {"source": "time.hour", "in": hours}]}
-
-    def castaway(id_, hours, stops, missing=False):
+    def castaway(id_, hours, stops, missing=False, fps=CASTAWAY_FPS):
         rule = {"source": "time.hour", "in": hours}
         if missing:
             rule["missing"] = True
         return {"id": id_, "type": "animation", "x": scr(BOX[0]), "y": scr(BOX[1]), "width": cw,
-                "height": ch, "source": "animations/castaway", "frames": n_acts, "fps": CASTAWAY_FPS, "loop": True,
-                "bind": {"frame": {"source": "time.minute", "stops": stops, "group": 8}},
+                "height": ch, "source": "animations/castaway", "frames": n_acts, "fps": fps, "loop": True,
+                "bind": {"frame": {"source": "time.minute", "stops": stops, "group": GROUP}},
                 "show": [rule]}
 
     def text(id_, x, y, value, size, color, anchor="top-left", bind=None):
@@ -1913,9 +2482,6 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
          "show": [by_night, {"source": "wx.code", "in": overcast_codes}]},
         moon("moon", [by_night, {"source": "wx.code", "in": clear_codes}]),
         moon("moon-fb", [missing_only, {"source": "time.hour", "in": DARK_FALLBACK}]),
-        # New Year fireworks: New Year's Eve from 6 PM and the first hour of the year
-        fireworks("nye", 12, 31, [[18, 23]]),
-        fireworks("new-year", 1, 1, [[0, 0]]),
         {"id": "cloud", "type": "image", "x": -128, "y": 86, "source": "images/cloud.png",
          "bind": {"x": {"source": "time.minute", "input": [0, 59], "output": [-128, 240]}},
          "show": [{"source": "wx.code", "in": cloud_codes}]},
@@ -1947,16 +2513,27 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
     if edition == "christmas":            # it always snows, so the gull always roosts
         layers = [l for l in layers if l["id"] != "gull"]
     layers += art_layers
+    if party:                                   # fireworks from 8 PM to 1 AM
+        layers.append({"id": edition + "-fireworks", "type": "animation", "x": fwx, "y": fwy, "width": fww,
+                       "height": fwh, "source": "animations/fireworks", "frames": 8, "fps": FIREWORKS_FPS, "loop": True,
+                       "show": [{"source": "time.hour", "in": [[0, 0], [20, 23]]}]})
     if edition in ("july4", "anniversary"):     # fireworks from 8 PM, parked by the hour until then
         layers.append({"id": edition + "-fireworks", "type": "animation", "x": -240, "y": fwy, "width": fww,
-                       "height": fwh, "source": "animations/fireworks", "frames": 8, "fps": 5,
+                       "height": fwh, "source": "animations/fireworks", "frames": 8, "fps": FIREWORKS_FPS,
                        "loop": True, "bind": {"x": in_hours(fwx, fwy, 20, 23)["x"]}})
-    # Lunch hour: parked off-screen by the clock the rest of the day, as no show rules are left.
-    lunch = castaway("lunch", [[12, 12]], LUNCH)
-    del lunch["show"]
-    lunch["bind"].update(in_hours(lunch["x"], lunch["y"], 12, 12))
-    lunch["x"] = -240                     # and before the clock is set
+
+    def parked_castaway(id_, first, last, stops):
+        """Off-screen by the clock outside those hours, which saves a show rule."""
+        layer = castaway(id_, [[first, last]], stops)
+        del layer["show"]
+        layer["bind"].update(in_hours(layer["x"], layer["y"], first, last))
+        layer["x"] = -240                 # and before the clock is set
+        return layer
     layers += [
+        {"id": "raft", "type": "animation", "x": scr(raft_box[0]), "y": scr(raft_box[1]), "width": raw,
+         "height": rah, "source": "animations/raft", "frames": n_raft, "fps": 1, "loop": True,
+         "bind": {"frame": {"source": "time.day",
+                            "stops": [{"at": day, "frame": k} for k, day in enumerate(RAFT_DAYS)]}}},
         # Friday the 13th: a shark fin circles past
         {"id": "shark", "type": "image", "x": 250, "y": 206, "source": "images/shark.png",
          "bind": {"x": {"source": "time.second", "input": [0, 59], "output": [250, -24]}},
@@ -1964,9 +2541,11 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
         {"id": "foam", "type": "animation", "x": scr(ISLAND_C[0] - 30), "y": scr(ISLAND_C[1] - 9 + foam_y),
          "width": fw, "height": fh, "source": "animations/foam", "frames": 4, "fps": FOAM_FPS, "loop": True},
         castaway("morning", [[7, 10]], MORNING),
-        castaway("daytime", [[11, 11], [13, 16]], DAYTIME, missing=True),    # also shown before the clock is set
-        lunch,
-        castaway("evening", [[17, 21]], EVENING),
+        castaway("daytime", [[11, 11], [13, 14]], DAYTIME, missing=True),    # also shown before the clock is set
+        parked_castaway("lunch", 12, 12, LUNCH),
+        parked_castaway("afternoon", 15, 16, AFTERNOON),
+        castaway("evening", [[17, 19 if fireworks else 21]], EVENING),
+        *([castaway("late", LATE_H, PARTY if party else EVENING, fps=LATE_FPS)] if fireworks else []),
         {"id": "sleeper", "type": "animation", "x": scr(BOX[0]), "y": scr(BOX[1]), "width": cw,
          "height": ch, "source": "animations/sleep", "frames": 4, "fps": 1, "loop": True,
          "show": [{"source": "time.hour", "in": NIGHT_H}]},
@@ -2003,6 +2582,9 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
     if weather:
         layers = force_weather(layers, weather, DARK_FALLBACK)
 
+    if demo:
+        layers = demo_layers(layers)
+
     theme = {
         "spec": 2,
         "theme": {"id": theme_id, "name": theme_name, "author": "dotdavid", "version": VERSION},
@@ -2019,6 +2601,8 @@ def build(edition=None, units="c", clock=12, dest=None, weather=None):
                        {"id": "day", "path": "current.is_day"}]}],
         "layers": layers,
     }
+    if demo:                                        # no weather, so nothing to fetch or allow
+        del theme["data"]
     # One layer per line: readable and diffable, and well under the 16 KiB the
     # firmware tools allow for theme.json on disk (fully indented JSON is not).
     def one(v):
@@ -2036,17 +2620,22 @@ if __name__ == "__main__":
     ap.add_argument("--edition", choices=[e for e in EDITIONS if e], help="build one holiday edition")
     ap.add_argument("--units", choices=UNITS, default="c", help="temperature in Celsius or Fahrenheit")
     ap.add_argument("--clock", type=int, choices=CLOCKS, default=12, help="12- or 24-hour clock")
-    ap.add_argument("--all", action="store_true", help="build every edition in every variant")
+    ap.add_argument("--demo", action="store_true", help="build the demo: every scene in two minutes")
+    ap.add_argument("--all", action="store_true", help="build every edition in every variant, and the demo")
     ap.add_argument("--force-weather", choices=FORCED_WEATHER, metavar="WEATHER",
                     help="test build that always shows this weather, installed beside the real theme: "
                          + ", ".join(FORCED_WEATHER))
     args = ap.parse_args()
     if args.all and args.force_weather:
         ap.error("--force-weather makes a single test build; it cannot be combined with --all")
+    if args.demo and (args.all or args.edition or args.force_weather or args.units != "c" or args.clock != 12):
+        ap.error("--demo makes one build of the everyday theme; it cannot be combined with other options")
+    if args.demo or args.all:
+        build(demo=True)
     if args.all:
         for ed in EDITIONS:
             for u in UNITS:
                 for c in CLOCKS:
                     build(ed, u, c)
-    else:
+    elif not args.demo:
         build(args.edition, args.units, args.clock, weather=args.force_weather)

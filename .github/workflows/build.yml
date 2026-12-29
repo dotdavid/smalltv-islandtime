@@ -110,6 +110,7 @@ jobs:
           | Theme | °C, 12-hour file |
           |---|---|
           | Island Time, the everyday theme | \`island-time.stheme\` |
+          | Island Time: Demo, every scene in two minutes (one variant) | \`island-time-demo.stheme\` |
           | Island Time: Christmas | \`island-time-christmas.stheme\` |
           | Island Time: Halloween | \`island-time-halloween.stheme\` |
           | Island Time: Valentine | \`island-time-valentine.stheme\` |
@@ -118,4 +119,5 @@ jobs:
           | Island Time: Lunar New Year | \`island-time-lunar.stheme\` |
           | Island Time: Fourth of July | \`island-time-july4.stheme\` |
           | Island Time: Birthday | \`island-time-birthday.stheme\` |
-          | Island Time: Anniversary | \`island-time-anniversary.stheme\` |"
+          | Island Time: Anniversary | \`island-time-anniversary.stheme\` |
+          | Island Time: New Year | \`island-time-newyear.stheme\` |"
