@@ -1368,10 +1368,12 @@ def frames_ghost():
         boo = f in (3, 4)
         spr = WAVE_A if boo else SIT
         blit(img, spr, sx, stand_y(spr) if boo else sy)
-        if f < 3:                                     # and then, out of the mist...
-            gx, gy = sx + 9, sy - 10 - f % 2
-            sprite(d, GHOST, gx, gy, {"W": (232, 238, 255), "K": (40, 46, 80)})
-            d.point([(gx - 2, gy + 6), (gx - 3, gy + 8)], fill=(232, 238, 255))
+        if f < 3:                                     # "and then, out of the mist..."
+            white = (255, 255, 255)
+            x0, y0 = sx + 8, sy - 13
+            d.rectangle([x0, y0, x0 + 10, y0 + 8], fill=white)
+            d.polygon([(x0 + 1, y0 + 8), (x0 + 4, y0 + 8), (x0 - 1, y0 + 11)], fill=white)
+            sprite(d, GHOST, x0 + 3, y0 + 1 + f % 2, {"W": (92, 104, 156), "K": white})
         cx, cy = bx(78), FEET_Y - 2
         if boo:                                       # BOO!
             cy -= 6 if f == 3 else 3
