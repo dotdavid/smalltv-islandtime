@@ -26,11 +26,11 @@ Half past every hour a ship sails along the horizon. He jumps and waves. It does
 <table>
 <tr>
 <td width="33%" valign="top"><img src="preview-morning.gif" alt="Morning" width="100%"/><br/>
-<b>Morning</b> (7–11 AM)<br/><sub>Stretching and yawning, cracking a coconut for breakfast, scratching another day onto his tally stone</sub></td>
+<b>Morning</b> (7–11 AM)<br/><sub>Stretching and yawning, a wash in the sea, a shave with a seashell, a coconut for breakfast, laps of the island, and scratching another day onto his tally stone</sub></td>
 <td width="33%" valign="top"><img src="preview-raft.gif" alt="Afternoon" width="100%"/><br/>
-<b>Daytime</b> (11 AM–5 PM)<br/><sub>Fishing, building a raft he never finishes, a sandcastle, juggling coconuts, and shaking the palm until a coconut lands on his head. A crab nips his toe, and he throws a message in a bottle out to sea</sub></td>
+<b>Daytime</b> (11 AM–5 PM)<br/><sub>Fishing, hammering at his raft, a sandcastle, juggling coconuts, flying a kite, a message in a bottle, and shaking the palm until a coconut lands on his head. He takes calls on a coconut phone, reels in a boot, and gets a nip from a crab and a visit from a turtle</sub></td>
 <td width="33%" valign="top"><img src="preview-evening.gif" alt="Evening" width="100%"/><br/>
-<b>Evening</b> (5–10 PM)<br/><sub>A campfire, a fish roasting on a stick, a tune on the ukulele, lying back and pointing out the stars</sub></td>
+<b>Evening</b> (5–10 PM)<br/><sub>A campfire, a fish roasting on a stick, a tune on the ukulele, dancing, fireflies, and lying back to point out the stars</sub></td>
 </tr>
 <tr>
 <td valign="top"><img src="preview-night.gif" alt="Night" width="100%"/><br/>
@@ -45,7 +45,16 @@ Half past every hour a ship sails along the horizon. He jumps and waves. It does
 <b>Every five minutes</b><br/><sub>A seagull flies over, by day and in fair weather. And at :20 and :50, coconut o'clock.</sub></td>
 <td valign="top"><img src="preview-lunch.gif" alt="Lunch" width="100%"/><br/>
 <b>Lunch</b> (noon–1 PM)<br/><sub>A grilled fish, eaten down to the bones, and a coconut with a straw and a paper umbrella</sub></td>
-<td></td>
+<td valign="top"><img src="preview-pelican.gif" alt="Pelican" width="100%"/><br/>
+<b>The best fish of the week</b><br/><sub>For a moment. Then the pelican sees it.</sub></td>
+</tr>
+<tr>
+<td valign="top"><img src="preview-snorkel.gif" alt="Snorkelling" width="100%"/><br/>
+<b>Snorkelling</b><br/><sub>He never comes up alone.</sub></td>
+<td valign="top"><img src="preview-ghost.gif" alt="Ghost story" width="100%"/><br/>
+<b>Ghost stories</b><br/><sub>Told by the fire, to a crab who wishes he hadn't come</sub></td>
+<td valign="top"><img src="preview-raft-month.gif" alt="The raft over a month" width="100%"/><br/>
+<b>The raft</b><br/><sub>It grows all month: a few logs on the 1st, a mast by the 15th, a sail by the 28th. Then it sinks, and he starts again.</sub></td>
 </tr>
 </table>
 
@@ -54,6 +63,12 @@ and the temperature, which shifts from blue when it's cold to orange when it's h
 
 If the weather stops arriving, a crossed-out Wi-Fi icon appears under the temperature after about
 35 minutes. Usually that means the TV has lost its Wi-Fi; the temperature shown is then an old one.
+
+## See it all in two minutes
+
+[`island-time-demo.stheme`](https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-demo.stheme)
+plays all 30 of his scenes one after another, 4 seconds each, and the raft's whole month every minute. It installs
+beside the real themes, needs no weather or location, and can be deleted when you've seen enough.
 
 ## Holiday and special-day editions
 
@@ -85,6 +100,12 @@ everyday theme, and pick one under **Display → Theme clocks** when you're in t
 <td valign="top"><img src="preview-anniversary.gif" alt="Anniversary edition" width="100%"/><br/>
 <a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-anniversary.stheme"><b>Anniversary</b></a><br/><sub>For any anniversary: champagne on ice with the cork popping, two glasses, gold bunting, fireworks after 8 PM, and a white hat with a gold band</sub></td>
 </tr>
+<tr>
+<td valign="top"><img src="preview-newyear.gif" alt="New Year edition" width="100%"/><br/>
+<a href="https://github.com/dotdavid/smalltv-islandtime/releases/latest/download/island-time-newyear.stheme"><b>New Year</b></a><br/><sub>A mirror ball in the palm, a sparkler, bunting, confetti, a silver hat, and fireworks from 8 PM. He stays up dancing until 1 AM.</sub></td>
+<td></td>
+<td></td>
+</tr>
 </table>
 
 ## °F and 24-hour variants
@@ -100,18 +121,13 @@ The links above are °C with a 12-hour clock. Add `-f` to the file name for °F,
 
 So `island-time-easter-f-24h.stheme` is the Easter edition in °F with a 24-hour clock.
 The variants of one theme share its theme id, so installing one replaces another rather
-than taking up another of the TV's 16 slots. Each file is 100–110 KB. They're all in the
+than taking up another of the TV's 16 slots. Each file is 120–130 KB. They're all in the
 [latest release](https://github.com/dotdavid/smalltv-islandtime/releases/latest).
 
 <details>
-<summary>And a couple of surprises on certain dates (spoilers)</summary>
+<summary>And a surprise on certain dates (spoiler)</summary>
 
-| Date | What happens |
-|---|---|
-| 31 December from 6 PM, and 1 January until 1 AM | Fireworks. He goes to bed at 10, so he sleeps through midnight. |
-| Every Friday the 13th | A shark fin circles the island |
-
-<img src="preview-newyear.gif" alt="New Year's Eve fireworks" width="50%"/>
+Every Friday the 13th, a shark fin circles the island.
 
 </details>
 
@@ -164,9 +180,9 @@ python3 stheme.py preview island-time.stheme preview --time 2026-09-23T11:30:20 
   --data wx.temp=19 --data wx.code=1 --data wx.day=1
 ```
 
-`python3 make_theme.py` on its own builds only the everyday theme (°C, 12-hour).
+`python3 make_theme.py` on its own builds only the everyday theme (°C, 12-hour), and `--demo` the demo.
 `--edition christmas` (or `halloween`, `valentine`, `stpatricks`, `easter`, `lunar`, `july4`,
-`birthday`, `anniversary`) picks an edition, and `--units f` and `--clock 24` pick a variant.
+`birthday`, `anniversary`, `newyear`) picks an edition, and `--units f` and `--clock 24` pick a variant.
 `--force-weather rain` (or `clear`, `cloudy`, `overcast`, `fog`, `snow`, `wind`, `storm`,
 `blizzard`) makes a test build that always shows that weather and installs beside the real theme.
 
@@ -185,23 +201,26 @@ byte the same.
 
 Easy things to change:
 
-- **His schedule:** `MORNING`, `DAYTIME`, `LUNCH` and `EVENING` near the bottom of the script
+- **His schedule:** `MORNING`, `DAYTIME`, `LUNCH`, `AFTERNOON` and `EVENING` near the bottom of the script
   list which activity starts at which minute
-- **New activities:** add a `frames_*()` function that draws 8 frames, give it a number in
-  the activity list, and add it to `ACTIVITIES`
+- **New activities:** add a `frames_*()` function that draws 6 frames, give it a number in
+  the activity list, and add it to `ACTIVITIES` and a schedule. The packages are nearly at the
+  firmware's 256 files, so one may have to go to make room
 - **A new edition:** an entry in `EDITIONS` (theme id, name, hat colours), and an overlay
   animation function in `EDITION_ART`
 
 ## How it's built
 
 - **Pixel art** is drawn at 120×120 and doubled, then packed as spec 2 STI2 images.
-  With few colours and lots of transparency, a theme is about 105 KB.
-- **His activities** live in one 144-frame animation: 18 activities of 8 frames each.
-  Four layers share it, one each for the morning, the daytime, lunch and the evening. A `show`
-  rule on `time.hour` picks the layer (lunch, with no rules left, is parked off-screen by its
-  `x` and `y` instead), and a `frame` binding on `time.minute` picks the
+  With few colours and lots of transparency, a theme is about 125 KB.
+- **His activities** live in one 180-frame animation: 30 activities of 6 frames each.
+  Five layers share it, one each for the morning, the daytime, lunch, the afternoon and the
+  evening. A `show` rule on `time.hour` picks the layer (lunch and the afternoon, to save
+  rules, are parked off-screen by their `x` and `y` instead), and a `frame` binding on `time.minute` picks the
   activity from that layer's schedule. Sharing one animation means more activities cost
-  no extra layers.
+  no extra layers. Every frame is a file, though, and a package holds 256.
+- **The raft** is an 8-frame animation that never plays: a `frame` binding on `time.day` picks
+  the stage it has reached.
 - **The ship and the gull** have their `x` bound to `time.second`, and `show` rules on
   `time.minute` decide when they appear.
 - **Day and night** come from Open-Meteo's `is_day`. A second set of night layers shows
@@ -209,14 +228,11 @@ Easy things to change:
   right offline.
 - **The moon** uses the firmware's built-in `time.moon` (age of the moon in days), so it
   needs no network.
-- **The New Year fireworks** pick the month with a `show` rule, and their `x` and `y`
-  are bound to `time.day`, so they're parked off-screen on every other day. That saves
-  a show rule per date.
 - **Animations stay small.** Each new frame makes the TV redraw the animation's whole
   rectangle through every layer under it, and it visibly draws a big one line by line. So
   rain, snow and wind only fill the sky band and fade out over the sea, the fireworks are
-  cropped to the sky they use, and each edition's decorations are a still image plus small
-  animations of just the parts that move. The tests keep every animation under a quarter
+  cropped to the sky they use, and each edition's decorations are painted into the
+  background, with small animations of just the parts that move. The tests keep every animation under a quarter
   of the screen.
 - **The editions** are the same script with an overlay layer always on and a different
   hat colour. Each has its own theme id, so they install side by side.

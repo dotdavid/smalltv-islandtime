@@ -26,6 +26,7 @@ MAX_SHOW_RULES = 36
 MAX_RULES_PER_LAYER = 4
 MAX_MANIFEST_BYTES = 16 * 1024
 MAX_FRAME_STOPS = 16
+MAX_PACKAGE_FILES = 256          # theme.json, every image and every frame of every animation
 MAX_COLOR_STOPS = 8
 MAX_NAME_BYTES = 96
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
@@ -36,12 +37,12 @@ MAX_ANIMATION_AREA = 240 * 64
 
 
 class Art(unittest.TestCase):
-    def test_every_activity_has_8_frames_of_the_box_size(self):
+    def test_every_activity_has_a_group_of_frames_of_the_box_size(self):
         self.assertEqual(sorted(mt.ACTIVITIES), list(range(len(mt.ACTIVITIES))))
         for g, fn in mt.ACTIVITIES.items():
             frames = fn()
             with self.subTest(activity=fn.__name__):
-                self.assertEqual(len(frames), 8, "the frame binding plays groups of 8")
+                self.assertEqual(len(frames), mt.GROUP, "the frame binding plays groups of this size")
                 for fr in frames:
                     self.assertEqual(fr.size, (mt.BOX[2], mt.BOX[3]))
 
@@ -50,6 +51,18 @@ class Art(unittest.TestCase):
         boxes = [fr.getbbox() for fn in (*mt.ACTIVITIES.values(), mt.frames_sleep) for fr in fn()]
         used = tuple(f(b[i] for b in boxes) for i, f in enumerate((min, min, max, max)))
         self.assertEqual(used, (0, 0, mt.BOX[2], mt.BOX[3]))
+
+    def test_the_raft_grows_all_month(self):
+        frames = mt.raft_frames()
+        self.assertEqual(len(frames), len(mt.RAFT_DAYS))
+        self.assertLessEqual(len(frames), MAX_FRAME_STOPS)
+        self.assertEqual(mt.RAFT_DAYS[0], 1)
+        self.assertEqual(list(mt.RAFT_DAYS), sorted(set(mt.RAFT_DAYS)))
+        self.assertLessEqual(mt.RAFT_DAYS[-2], 28, "February gets to see the sail")
+        self.assertLessEqual(mt.RAFT_DAYS[-1], 30, "and most months see it sink")
+        self.assertEqual(len({f.tobytes() for f in frames}), len(frames), "every stage looks different")
+        for fr in frames:
+            self.assertLessEqual(fr.getbbox()[2], mt.BOX[0], "clear of the castaway's box")
 
     def test_every_edition_has_scene_sized_art(self):
         self.assertEqual(set(mt.EDITION_ART), {e for e in mt.EDITIONS if e})
@@ -78,7 +91,7 @@ class Art(unittest.TestCase):
 
 class Schedules(unittest.TestCase):
     def test_schedules(self):
-        for name in ("MORNING", "DAYTIME", "LUNCH", "EVENING"):
+        for name in ("MORNING", "DAYTIME", "LUNCH", "AFTERNOON", "EVENING", "PARTY"):
             stops = getattr(mt, name)
             ats = [s["at"] for s in stops]
             with self.subTest(schedule=name):
@@ -88,8 +101,13 @@ class Schedules(unittest.TestCase):
                 self.assertTrue(all(0 <= a <= 59 for a in ats))
                 self.assertTrue(all(s["frame"] in mt.ACTIVITIES for s in stops))
                 self.assertIn({"at": 30, "frame": mt.WAVE}, stops, "he waves at the :30 ship")
-                self.assertIn({"at": 31, "frame": mt.FISH if name != "EVENING" else mt.STARS}, stops,
+                self.assertIn({"at": 31, "frame": mt.STARS if name in ("EVENING", "PARTY") else mt.FISH}, stops,
                               "and stops waving when it has gone")
+
+
+    def test_every_activity_is_in_a_schedule(self):
+        used = {s["frame"] for n in ("MORNING", "DAYTIME", "LUNCH", "AFTERNOON", "EVENING") for s in getattr(mt, n)}
+        self.assertEqual(used, set(mt.ACTIVITIES))
 
 
 class Editions(unittest.TestCase):
@@ -167,6 +185,19 @@ class BuiltThemes(unittest.TestCase):
                         if k in l:
                             self.assertTrue(-240 <= l[k] <= 479, f"{l['id']}.{k}")
 
+    def test_package_file_count(self):
+        """Every animation frame is a file of its own in the package."""
+        for _, out, _, theme in self.each():
+            with self.subTest(variant=out.name):
+                files = {l["source"]: l.get("frames", 1) for l in theme["layers"] if "source" in l}
+                self.assertLessEqual(1 + sum(files.values()), MAX_PACKAGE_FILES)
+
+    def test_new_year_fireworks_last_until_one(self):
+        """From 8 PM, past midnight; he stays up for them (test_one_castaway_at_every_hour)."""
+        layer = next(l for l in json.loads((self.built[("newyear", "c", 12)] / "theme.json").read_text())["layers"]
+                     if l["id"] == "newyear-fireworks")
+        self.assertEqual(rules(layer), [{"source": "time.hour", "in": [[0, 0], [20, 23]]}])
+
     def test_sources_exist_with_the_declared_frame_counts(self):
         for _, out, _, theme in self.each():
             with self.subTest(variant=out.name):
@@ -223,17 +254,19 @@ class BuiltThemes(unittest.TestCase):
                     self.assertEqual(other in ids, other == edition)
                 self.assertEqual("july4-fireworks" in ids, edition == "july4")
                 self.assertEqual("anniversary-fireworks" in ids, edition == "anniversary")
+                self.assertEqual("newyear-fireworks" in ids, edition == "newyear")
 
     def test_one_castaway_at_every_hour(self):
-        """Lunch is parked off-screen by its bindings, the others are hidden by rules."""
+        """Lunch and the afternoon are parked off-screen by their bindings, the others are hidden by rules."""
         def position(layer, prop, hour):
             b = layer.get("bind", {}).get(prop)
             if b is None or hour is None:
                 return layer[prop]
             (i0, i1), (o0, o1) = b["input"], b["output"]
             return o0 + (o1 - o0) * (min(max(hour, i0), i1) - i0) // (i1 - i0)
-        for _, out, _, theme in self.each():
-            who = [l for l in theme["layers"] if l["id"] in ("morning", "daytime", "lunch", "evening", "sleeper")]
+        for (edition, _, _), out, _, theme in self.each():
+            who = [l for l in theme["layers"] if l["id"] in ("morning", "daytime", "lunch", "afternoon", "evening", "late",
+                                                            "sleeper")]
             for hour in (None, *range(24)):
                 with self.subTest(variant=out.name, hour=hour):
                     seen = [l["id"] for l in who
@@ -243,7 +276,11 @@ class BuiltThemes(unittest.TestCase):
                             and -l["height"] < position(l, "y", hour) < 240]
                     expected = ("daytime" if hour is None else "sleeper" if hour < 7 or hour > 21 else
                                 "morning" if hour < 11 else "lunch" if hour == 12 else
-                                "daytime" if hour < 17 else "evening")
+                                "daytime" if hour < 15 else "afternoon" if hour < 17 else "evening")
+                    if edition == "newyear" and hour in (20, 21, 22, 23, 0):
+                        expected = "late"             # he stays up until 1 AM
+                    elif edition in ("july4", "anniversary") and hour in (20, 21):
+                        expected = "late"             # slower, for the fireworks' sake
                     self.assertEqual(seen, [expected])
 
     def test_animations_are_small(self):
@@ -339,6 +376,53 @@ class BuiltThemes(unittest.TestCase):
                 for who in ("daytime", "sleeper"):
                     self.assertLessEqual(by_id[who]["y"] + by_id[who]["height"], by_id["foam"]["y"])
 
+    def test_the_fireworks_are_redrawn_alone(self):
+        """Touching rectangles are redrawn as one, which slowed the TV to about a frame a second
+        and lost the rockets' climb."""
+        def box(l):
+            return l["x"], l["y"], l["width"], l["height"]
+        for edition in ("july4", "anniversary", "newyear"):
+            for _, out, _, theme in ((k, o, w, t) for k, o, w, t in self.each() if k[0] == edition):
+                with self.subTest(variant=out.name):
+                    by_id = {l["id"]: l for l in theme["layers"]}
+                    fw = by_id[edition + "-fireworks"]
+                    x = fw["bind"]["x"]["output"][1] if "bind" in fw else fw["x"]
+                    y, w, h = fw["y"], fw["width"], fw["height"]
+                    for l in theme["layers"]:
+                        if l["type"] == "animation" and l["id"] not in ("rain", "snow", "wind", "gull", fw["id"]):
+                            lx, ly, lw, lh = box(l)
+                            apart = lx >= x + w or lx + lw <= x or ly >= y + h or ly + lh <= y
+                            self.assertTrue(apart, l["id"])
+                    with Image.open(out / by_id["palm-night"]["source"]) as palm:
+                        self.assertGreaterEqual(x, by_id["palm-night"]["x"] + palm.width, "clear of the palm")
+
+    def test_fireworks_stay_within_the_redraw_budget(self):
+        """Measured on an SDC2 TV: about 1.6 ms a row for every picture under a change, so some
+        600 row-pictures a second; over that it drops frames."""
+        for edition in ("july4", "anniversary", "newyear"):
+            out = self.built[(edition, "c", 12)]
+            boxes, load = {}, 0
+            for l in json.loads((out / "theme.json").read_text())["layers"]:
+                hidden = ("sky-day", "sky-overcast", "sky-night-fb", "sky-night-overcast", "palm-day", "palm-night-fb",
+                          "cloud", "cloud-dark", "ship", "gull", "shark", "moon-fb", "morning", "daytime", "lunch",
+                          "afternoon", "evening", "sleeper", "rain", "snow", "wind", "offline")
+                if l["type"] in ("image", "animation") and l["id"] not in hidden:
+                    if "width" in l:
+                        size = (l["width"], l["height"])
+                    else:
+                        with Image.open(out / l["source"]) as img:
+                            size = img.size
+                    x = l["bind"]["x"]["output"][1] if l["x"] == -240 else l["x"]
+                    playing = l["type"] == "animation" and ("frame" not in l.get("bind", {}) or
+                                                            "group" in l["bind"]["frame"])
+                    boxes[l["id"]] = (x, l["y"], *size, l["fps"] if playing and l["id"] != "moon" else 0)
+            for (x, y, w, h, fps) in boxes.values():
+                for row in range(y, y + h):
+                    load += fps * sum(bx < x + w and x < bx + bw and by <= row < by + bh
+                                      for (bx, by, bw, bh, _) in boxes.values())
+            with self.subTest(edition=edition):
+                self.assertLessEqual(load, 600)
+
     def test_layer_order(self):
         """Sky under the island, the castaway over it, the text on top."""
         for _, out, _, theme in self.each():
@@ -349,6 +433,45 @@ class BuiltThemes(unittest.TestCase):
                 self.assertLess(pos("palm-day"), pos("morning"))
                 self.assertLess(pos("snow"), pos("time-sh"))
                 self.assertEqual(order[-2:], ["temp-sh", "temp"])
+
+
+class Demo(unittest.TestCase):
+    """--demo: every scene, by the second."""
+
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            cls.theme = json.loads((mt.build(dest=tmp, demo=True) / "theme.json").read_text())
+
+    def showing(self, minute, second):
+        now = {"time.minute": minute, "time.second": second}
+        return [l for l in self.theme["layers"] if all(
+            r.get("missing", False) if minute is None else
+            any(a <= now[r["source"]] % r.get("every", 3600) <= b for a, b in r["in"]) for r in rules(l))]
+
+    def test_plays_every_activity(self):
+        self.assertEqual(sorted(g for acts in mt.DEMO for g in acts), sorted(mt.ACTIVITIES))
+        for acts in mt.DEMO:
+            self.assertLessEqual(len(acts), MAX_FRAME_STOPS)
+            self.assertEqual(len(acts) * mt.DEMO_SECONDS, 60)
+
+    def test_one_sky_and_one_castaway_at_every_second(self):
+        for minute, second in [(None, None)] + [(m, s) for m in (0, 1, 58, 59) for s in range(60)]:
+            with self.subTest(minute=minute, second=second):
+                ids = [l["id"] for l in self.showing(minute, second)]
+                for kind in ("sky-", "palm-", "scenes-"):
+                    self.assertEqual(len([i for i in ids if i.startswith(kind)]), 1, ids)
+                night = minute is not None and minute % 2 == 1 and second >= mt.DEMO_NIGHT
+                self.assertEqual("sky-night" in ids, night)
+                self.assertEqual("palm-night" in ids, night)
+
+    def test_needs_no_weather_and_installs_beside_the_real_theme(self):
+        self.assertNotIn("data", self.theme)
+        self.assertNotIn("wx.", json.dumps(self.theme))
+        self.assertEqual(self.theme["theme"]["id"], "island-time-demo")
+        ids = [l["id"] for l in self.theme["layers"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertLessEqual(len(ids), MAX_LAYERS)
 
 
 class ForcedWeather(unittest.TestCase):
