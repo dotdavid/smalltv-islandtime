@@ -1,6 +1,11 @@
 <h1 align="center">Island Time</h1>
 
 <p align="center">
+  <a href="https://github.com/dotdavid/smalltv-islandtime/actions/workflows/build.yml"><img src="https://github.com/dotdavid/smalltv-islandtime/actions/workflows/build.yml/badge.svg?branch=main" alt="Build status"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/dotdavid/smalltv-islandtime" alt="License: MIT"/></a>
+</p>
+
+<p align="center">
   A castaway clock theme for the <b>GeekMagic SmallTV</b> (and its clones) running
   <a href="https://github.com/giovi321/smalltv-mod">smalltv-mod</a>.<br/>
   No home server needed: the time comes from the TV itself, and the weather from
